@@ -1,0 +1,6 @@
+step       0  test_acc min/med/max 0.007/0.010/0.012  collapse med 0.000  1s
+step    5000  test_acc min/med/max 0.001/0.005/0.011  collapse med 0.000  883s
+step   10000  test_acc min/med/max 0.252/0.518/0.674  collapse med 0.000  1767s
+step   15000  test_acc min/med/max 0.878/0.964/0.985  collapse med 0.000  2654s
+step   20000  test_acc min/med/max 0.994/0.998/1.000  collapse med 0.000  3539s
+done: /kaggle/working/runs/variance/forks2  (3765.3 s on cuda Tesla T4; 80 forks, 0 not identical to their base before perturbation)

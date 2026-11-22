@@ -2,6 +2,7 @@
 import json
 
 import numpy as np
+import pytest
 import torch
 
 from grokpred.train import GrokStopper, train_batch
@@ -103,3 +104,27 @@ def test_noise_fork_starts_identical_and_moves_by_about_sigma(tmp_path):
     assert torch.equal(m.W_out.new_tensor(0.0) + m.W_in[0], BatchedMLP(11, 64, [0]).W_in[0])
     rel = (m.W_in[1] - m.W_in[0]).std() / m.W_in[0].std()
     assert 0.8e-3 < rel.item() < 1.2e-3
+
+
+def _accelerator():
+    if torch.cuda.is_available():
+        return "cuda"
+    if torch.backends.mps.is_available():
+        return "mps"
+    return None
+
+
+@pytest.mark.skipif(_accelerator() is None, reason="no GPU (CUDA or MPS) here")
+def test_all_fork_kinds_run_on_the_gpu(tmp_path):
+    # Every perturbation must work when the weights live on a GPU (a CPU-only test missed a device bug).
+    base = dict(init_seed=0, mask_seed=0, lr=1e-2, wd=1.0, eps=1e-8)
+    reps = [base, dict(base, ulp_at=2, ulp_seed=1, base=0), dict(base, noise_at=2, noise_seed=2, noise_sigma=1e-3, base=0),
+            dict(base, swap_at=2, swap_seed=3, swap_n=4, base=0)]
+    cfg = dict(p=11, width=16, frac=0.5, steps=6, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    meta = train_batch(cfg, reps, str(tmp_path / "gpu"), device=_accelerator(), log_every=2, verbose=False)
+    diffs = [c["max_abs_diff_before"] for c in meta["fork_check"]]
+    assert len(diffs) == 3
+    if _accelerator() == "cuda":
+        assert diffs == [0.0, 0.0, 0.0]           # CUDA kernels here are deterministic
+    else:
+        assert max(diffs) < 1e-6                  # MPS scatter-add is not deterministic: rounding-level drift

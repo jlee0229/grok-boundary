@@ -1,0 +1,82 @@
+[
+ {
+  "job": "forks0",
+  "gpu": 0,
+  "worker": 1,
+  "start": 0,
+  "end": 20,
+  "rc": 1
+ },
+ {
+  "job": "forks1",
+  "gpu": 1,
+  "worker": 0,
+  "start": 0,
+  "end": 20,
+  "rc": 1
+ },
+ {
+  "job": "forks2",
+  "gpu": 1,
+  "worker": 1,
+  "start": 0,
+  "end": 20,
+  "rc": 1
+ },
+ {
+  "job": "forks3",
+  "gpu": 0,
+  "worker": 1,
+  "start": 25,
+  "end": 35,
+  "rc": 1
+ },
+ {
+  "job": "grid2",
+  "gpu": 0,
+  "worker": 1,
+  "start": 40,
+  "end": 2635,
+  "rc": 0
+ },
+ {
+  "job": "grid0",
+  "gpu": 1,
+  "worker": 0,
+  "start": 25,
+  "end": 2915,
+  "rc": 0
+ },
+ {
+  "job": "grid1",
+  "gpu": 1,
+  "worker": 1,
+  "start": 25,
+  "end": 2930,
+  "rc": 0
+ },
+ {
+  "job": "hyper0",
+  "gpu": 0,
+  "worker": 0,
+  "start": 0,
+  "end": 3640,
+  "rc": 0
+ },
+ {
+  "job": "grid3",
+  "gpu": 0,
+  "worker": 1,
+  "start": 2640,
+  "end": 4385,
+  "rc": 0
+ },
+ {
+  "job": "hyper1",
+  "gpu": 1,
+  "worker": 0,
+  "start": 2920,
+  "end": 4440,
+  "rc": 0
+ }
+]

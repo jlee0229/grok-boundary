@@ -11,8 +11,8 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 |---|---|---|
 | 1. Numerics audit | Does float32 softmax collapse change whether/when the p=97 MLP groks, depending on weight decay and Adam eps? Which loss/dtype should later steps use? | done: use `margin32`, eps 1e-8 (see "Step 1 results") |
 | 2. Locate the boundary | Where is P(grok) ≈ 0.5 as a function of train fraction, and does it move with the step budget? | done: sharp boundary following a delay law, f_c ≈ 0.19 (see "Step 2 results") |
-| 3. Crossed variance decomposition | How much outcome variance comes from the split, the init, their interaction, and numerics (thread count, device, one-bit flips)? | running on Kaggle at fraction 0.3 (see "Step 3") |
-| 4. Step-0 predictors | Do statistics of the init and the split predict the outcome on held-out splits/inits? | not started |
+| 3. Crossed variance decomposition | How much outcome variance comes from the split, the init, their interaction, and numerics (thread count, device, one-bit flips)? | done: spread is 95% deterministic, mostly mask-x-init, and very sensitive to single training pairs (see "Step 3 results") |
+| 4. Step-0 predictors | Do statistics of the init and the split predict the outcome on held-out splits/inits? | next; step 3 changes what is worth trying (see "What this means for step 4") |
 | 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | not started |
 | 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | not started |
 
@@ -196,8 +196,61 @@ At fraction 0.30, weight decay 1 (`variance.py`, `analyze_variance.py`):
 - **hyper**: masks 0–7 x inits 0–7 at weight decay 0.5 and 2. Does a pair keep its rank? (In step 1,
   the same seed was the slowest of four at every weight decay and eps.)
 
-Kaggle notebook `grok-boundary-step3` (private). Results download to `runs/kaggle_step3/`; then
+Kaggle notebooks `grok-boundary-step3` and `grok-boundary-step3-forks` (private; the fork jobs failed
+on GPU in the first notebook because of a device bug in the init-noise code, since fixed, and were rerun). Results download to `runs/kaggle_step3/`; then
 `python analyze_variance.py runs/kaggle_step3/runs/variance runs/kaggle_step2/runs/boundary`.
+
+### Step 3 results (2026-11-22)
+
+All 704 runs grokked (fraction 0.30). Full output: `runs/kaggle_step3/runs/variance/SUMMARY.md`, `variance.png`.
+
+1. **Reproducible to the bit.** The 64 cells shared with step 2 gave identical t95 in a different kernel and
+   batch, and all 320 forks were identical to their base up to the perturbation (T4, deterministic kernels).
+2. **The spread is mostly mask-x-init.** Over the 16 x 16 grid, median t95 is 14,263 steps and the sd of
+   ln t95 is 0.051. Mask main effect: 8% of the variance (p < 0.001); init main effect: 3% (p = 0.13);
+   interaction plus noise: 89%.
+3. **Rounding noise is 5.5% of that variance, and it matters early.** A one-float-step nudge to one weight
+   at step 0 moves t95 by a median 1.2% and keeps 95% of a run's place in the spread. The same nudge after
+   100, 1,000 and 10,000 steps keeps 96%, 99% and 100% (median shift 0.06% at step 10,000). Near the
+   median the 0/1 outcome is fragile even so: the step-0 nudge flips "grokked by 14,263 steps" for 6 of 32 cells.
+4. **The dependence on the init is smooth down to about 1e-4.** Gaussian noise on every weight, relative
+   size 1e-6 / 1e-4 / 1e-2, keeps 90% / 87% / 48% of a run's place. So 1e-6 does about what one nudge does, 1e-4 adds
+   little, and a 1% change to the init erases half.
+5. **The dependence on the training set is extremely sensitive.** Swapping 1 / 16 / 256 of the 2,822
+   training pairs with test pairs keeps 71% / 54% / 9% of a run's place. One pair out of 2,822 costs as much
+   as a 1% change to every weight. This fits step 2, where adding ~470 pairs left no trace of a pair's rank.
+6. **A pair keeps its rank across weight decay.** The same 64 cells at weight decay 0.5 and 2 correlate
+   with weight decay 1 at Spearman 0.78 and 0.59. Median t95: 22,245 (0.5), 14,329 (1), 15,815 (2).
+   So whatever makes a (mask, init) pair fast survives changes to the optimizer, but not changes to the
+   data. That fits step 1, where the same seed was slowest at every weight decay and eps.
+
+("Keeps x% of a run's place" is 1 − mean(d²)/(2 var), with d the change in ln t95 and var its variance
+across the grid: 1 = no change, 0 = the fork is as different from its base as two unrelated runs.)
+
+### Early-training baseline (from step 2's logs)
+
+How well do quantities logged during training predict a run's t95 within a fraction (Spearman, 64 runs)?
+Nothing logged at step 0 does (|ρ| ≤ 0.34). By about 20% of the way to t95, test loss, median train margin
+and weight norms each reach |ρ| ≈ 0.45–0.65 (e.g. test loss: 0.47 at fraction 0.30, step 3,000; 0.63 at 0.35, step 1,000). By two-thirds of
+the way they reach ≈ 0.9 (fraction 0.4 at step 3,000: 0.91). These are the "loss features early in
+training" baseline a step-0 predictor has to beat.
+
+## What this means for step 4
+
+- At weight decay 1, "will this run grok by T?" is answered by the fraction alone, through the delay law,
+  except in a band of about ±0.002 around f_50(T) (≈ ±20 training pairs). Inside the band the answer
+  depends on where the run falls in a ~5% spread of t95.
+- About 95% of that spread is a deterministic function of the (mask, init) pair, so step-0 prediction is
+  not ruled out by chaos. It is ruled out for anything that summarizes the mask smoothly. Class counts,
+  row counts and the mask's Fourier spectrum barely change when one pair is swapped, yet one swap costs
+  ~30% of the signal. A step-0 predictor would have to resolve individual training pairs and the init to
+  better than 1%, close to simulating training.
+- Two directions look more promising than generic step-0 statistics:
+  (a) **predict from early training**: rounding noise injected after 1,000 steps barely moves t95, and
+  crude logged metrics already carry signal by ~10–20% of t95;
+  (b) **explain the single-pair sensitivity**: which swaps move t95 most (the pair's class, its row, its
+  effect on the Fourier content of the training set)? That is a question the H1/H2 math can address.
+
 
 ## Conventions
 

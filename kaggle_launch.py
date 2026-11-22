@@ -114,13 +114,18 @@ if failed:
 '''
 
 
-def build(experiment: str, steps: int, slug: str, frac=None, machine="NvidiaTeslaT4"):
+def build(experiment: str, steps: int, slug: str, frac=None, machine="NvidiaTeslaT4", only=None):
     exp = EXPERIMENTS[experiment]
     jobs = exp["jobs"]
     if callable(jobs):
         if frac is None:
             raise SystemExit(f"--frac is required for {experiment}")
         jobs = jobs(frac)
+    if only:
+        jobs = [j for j in jobs if j[0] in only]
+        missing = set(only) - {j[0] for j in jobs}
+        if missing:
+            raise SystemExit(f"unknown jobs: {sorted(missing)}")
     sources, sha = {}, {}
     for rel in exp["files"]:
         data = (ROOT / rel).read_bytes()
@@ -151,9 +156,11 @@ if __name__ == "__main__":
     ap.add_argument("--frac", type=float, default=None, help="train fraction, for experiments run at one fraction")
     ap.add_argument("--machine", default="NvidiaTeslaT4", choices=["NvidiaTeslaT4", "NvidiaTeslaP100"],
                     help="T4 = two T4 GPUs; P100 = one P100 (often a different queue)")
+    ap.add_argument("--only", default=None, help="comma-separated job names, to rerun part of an experiment")
     ap.add_argument("--push", action="store_true")
     a = ap.parse_args()
-    d = build(a.experiment, a.steps, a.slug or f"grok-boundary-{a.experiment}", a.frac, a.machine)
+    d = build(a.experiment, a.steps, a.slug or f"grok-boundary-{a.experiment}", a.frac, a.machine,
+              a.only.split(",") if a.only else None)
     print("wrote", d)
     if a.push:
         subprocess.run([KAGGLE, "kernels", "push", "-p", str(d)], check=True)

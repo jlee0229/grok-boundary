@@ -35,7 +35,7 @@ from analyze_boundary import crossing, permutation_p, two_way
 def load(run_dir):
     rows, metas = [], []
     for js in sorted(pathlib.Path(run_dir).glob("*.json")):
-        if js.name in ("replicas.json", "schedule.json", "source_sha256.json"):
+        if not js.with_suffix(".npz").exists():       # replicas.json, schedule.json, source_sha256.json, ...
             continue
         meta = json.load(open(js))
         L = np.load(js.with_suffix(".npz"))
@@ -193,7 +193,10 @@ def main(run_dir, step2_dir=None):
     u = [f for f in fs if f["kind"] == "ulp"]
     if u:
         axes[1].axhline(u[0]["kept"], color="k", ls=":", lw=0.8, label="one-float-step nudge at step 0")
-    axes[1].set_ylim(-0.2, 1.05); axes[1].set_xlabel("perturbation size (labels: noise sigma / pairs swapped)")
+    noise_d = [f["dose"] for f in fs if f["kind"] == "noise"]; swap_d = [f["dose"] for f in fs if f["kind"] == "swap"]
+    if noise_d and len(noise_d) == len(swap_d):
+        axes[1].set_xticks(range(len(noise_d)), [f"noise {a:g}\nswap {b} pair{'s' if b > 1 else ''}" for a, b in zip(noise_d, swap_d)], fontsize=7)
+    axes[1].set_ylim(-0.2, 1.05); axes[1].set_xlabel("perturbation size (init noise, relative / training pairs swapped)")
     axes[1].set_ylabel("rank kept"); axes[1].legend(fontsize=7)
     fig.tight_layout(); fig.savefig(out / "variance.png", dpi=130); plt.close(fig)
 

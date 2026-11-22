@@ -55,10 +55,11 @@ class BatchedMLP(nn.Module):
     def jitter(self, r: int, seed: int, sigma: float):
         """Add Gaussian noise to every weight of replica r: std = sigma times the std of that matrix.
         sigma ~ 1e-7 is rounding-sized; sigma = 1e-2 moves each weight by about 1% of a typical weight."""
-        g = torch.Generator().manual_seed(seed)
+        g = torch.Generator().manual_seed(seed)          # noise is drawn on the CPU, so it is the same on any device
         for W in (self.W_in, self.W_out):
             noise = torch.randn(W.shape[1:], generator=g, dtype=torch.float64)
-            W[r] += (sigma * W[r].double().std() * noise).to(W.dtype).to(W.device)
+            scale = sigma * W[r].std().item()
+            W[r] += (scale * noise).to(dtype=W.dtype, device=W.device)
 
     @property
     def n_replicas(self):

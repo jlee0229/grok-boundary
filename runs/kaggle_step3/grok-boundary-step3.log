@@ -1,0 +1,160 @@
+[{"stream_name":"stdout","time":10.446248804,"data":"torch 2.11.0+cu130 ['Tesla T4', 'Tesla T4']\n"}
+,{"stream_name":"stdout","time":10.447137039,"data":"[      0s] gpu0.0 start hyper0\n"}
+,{"stream_name":"stdout","time":10.447976226,"data":"[      0s] gpu0.1 start forks0\n"}
+,{"stream_name":"stdout","time":10.44901848,"data":"[      0s] gpu1.0 start forks1\n"}
+,{"stream_name":"stdout","time":10.449777376,"data":"[      0s] gpu1.1 start forks2\n"}
+,{"stream_name":"stdout","time":30.451260822,"data":"[     20s] gpu0.1 end forks0 rc=1\n"}
+,{"stream_name":"stdout","time":30.451700848,"data":"step       0  test_acc min/med/max 0.010/0.012/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":30.451716522,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stdout","time":30.451721278,"data":"  File \"/tmp/gb/variance.py\", line 121, in \u003cmodule\u003e\n"}
+,{"stream_name":"stdout","time":30.451726486,"data":"    main()\n"}
+,{"stream_name":"stdout","time":30.451730796,"data":"    ~~~~^^\n"}
+,{"stream_name":"stdout","time":30.451734566,"data":"  File \"/tmp/gb/variance.py\", line 114, in main\n"}
+,{"stream_name":"stdout","time":30.451738942,"data":"    meta = train_batch(cfg, reps, out, device=a.device, log_every=a.log_every, stop_rule=STOP_RULE)\n"}
+,{"stream_name":"stdout","time":30.451743239,"data":"  File \"/tmp/gb/grokpred/train.py\", line 188, in train_batch\n"}
+,{"stream_name":"stdout","time":30.451747741,"data":"    apply_events(step, model, D, replicas, meta[\"fork_check\"])\n"}
+,{"stream_name":"stdout","time":30.451751448,"data":"    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":30.451755116,"data":"  File \"/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py\", line 124, in decorate_context\n"}
+,{"stream_name":"stdout","time":30.45176538,"data":"    return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":30.451768906,"data":"  File \"/tmp/gb/grokpred/train.py\", line 90, in apply_events\n"}
+,{"stream_name":"stdout","time":30.451772681,"data":"    model.jitter(r, rep[\"noise_seed\"], rep[\"noise_sigma\"])\n"}
+,{"stream_name":"stdout","time":30.451776554,"data":"    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":30.451780255,"data":"  File \"/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py\", line 124, in decorate_context\n"}
+,{"stream_name":"stdout","time":30.451784136,"data":"    return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":30.451787582,"data":"  File \"/tmp/gb/grokpred/model.py\", line 61, in jitter\n"}
+,{"stream_name":"stdout","time":30.451791187,"data":"    W[r] += (sigma * W[r].double().std() * noise).to(W.dtype).to(W.device)\n"}
+,{"stream_name":"stdout","time":30.451794849,"data":"             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~\n"}
+,{"stream_name":"stdout","time":30.451798335,"data":"RuntimeError: Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!\n"}
+,{"stream_name":"stdout","time":30.451802224,"data":"\n"}
+,{"stream_name":"stdout","time":30.451882603,"data":"[     20s] gpu1.0 end forks1 rc=1\n"}
+,{"stream_name":"stdout","time":30.452194921,"data":"step       0  test_acc min/med/max 0.008/0.011/0.012  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":30.452205196,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stdout","time":30.452208959,"data":"  File \"/tmp/gb/variance.py\", line 121, in \u003cmodule\u003e\n"}
+,{"stream_name":"stdout","time":30.45221315,"data":"    main()\n"}
+,{"stream_name":"stdout","time":30.452216379,"data":"    ~~~~^^\n"}
+,{"stream_name":"stdout","time":30.452228824,"data":"  File \"/tmp/gb/variance.py\", line 114, in main\n"}
+,{"stream_name":"stdout","time":30.452233092,"data":"    meta = train_batch(cfg, reps, out, device=a.device, log_every=a.log_every, stop_rule=STOP_RULE)\n"}
+,{"stream_name":"stdout","time":30.452237057,"data":"  File \"/tmp/gb/grokpred/train.py\", line 188, in train_batch\n"}
+,{"stream_name":"stdout","time":30.452241654,"data":"    apply_events(step, model, D, replicas, meta[\"fork_check\"])\n"}
+,{"stream_name":"stdout","time":30.45224559,"data":"    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":30.452249736,"data":"  File \"/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py\", line 124, in decorate_context\n"}
+,{"stream_name":"stdout","time":30.452253728,"data":"    return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":30.452257768,"data":"  File \"/tmp/gb/grokpred/train.py\", line 90, in apply_events\n"}
+,{"stream_name":"stdout","time":30.452261146,"data":"    model.jitter(r, rep[\"noise_seed\"], rep[\"noise_sigma\"])\n"}
+,{"stream_name":"stdout","time":30.452264721,"data":"    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":30.452268109,"data":"  File \"/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py\", line 124, in decorate_context\n"}
+,{"stream_name":"stdout","time":30.452271788,"data":"    return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":30.452275004,"data":"  File \"/tmp/gb/grokpred/model.py\", line 61, in jitter\n"}
+,{"stream_name":"stdout","time":30.452278458,"data":"    W[r] += (sigma * W[r].double().std() * noise).to(W.dtype).to(W.device)\n"}
+,{"stream_name":"stdout","time":30.45228187,"data":"             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~\n"}
+,{"stream_name":"stdout","time":30.452285117,"data":"RuntimeError: Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!\n"}
+,{"stream_name":"stdout","time":30.452288656,"data":"\n"}
+,{"stream_name":"stdout","time":30.452717521,"data":"[     20s] gpu1.1 end forks2 rc=1\n"}
+,{"stream_name":"stdout","time":30.452728952,"data":"step       0  test_acc min/med/max 0.007/0.010/0.012  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":30.452732771,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stdout","time":30.45273601,"data":"  File \"/tmp/gb/variance.py\", line 121, in \u003cmodule\u003e\n"}
+,{"stream_name":"stdout","time":30.452739967,"data":"    main()\n"}
+,{"stream_name":"stdout","time":30.452743154,"data":"    ~~~~^^\n"}
+,{"stream_name":"stdout","time":30.45274626,"data":"  File \"/tmp/gb/variance.py\", line 114, in main\n"}
+,{"stream_name":"stdout","time":30.452750263,"data":"    meta = train_batch(cfg, reps, out, device=a.device, log_every=a.log_every, stop_rule=STOP_RULE)\n"}
+,{"stream_name":"stdout","time":30.452754212,"data":"  File \"/tmp/gb/grokpred/train.py\", line 188, in train_batch\n"}
+,{"stream_name":"stdout","time":30.452757743,"data":"    apply_events(step, model, D, replicas, meta[\"fork_check\"])\n"}
+,{"stream_name":"stdout","time":30.452767967,"data":"    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":30.45277185,"data":"  File \"/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py\", line 124, in decorate_context\n"}
+,{"stream_name":"stdout","time":30.452775466,"data":"    return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":30.452778704,"data":"  File \"/tmp/gb/grokpred/train.py\", line 90, in apply_events\n"}
+,{"stream_name":"stdout","time":30.452782099,"data":"    model.jitter(r, rep[\"noise_seed\"], rep[\"noise_sigma\"])\n"}
+,{"stream_name":"stdout","time":30.452791768,"data":"    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":30.452795309,"data":"  File \"/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py\", line 124, in decorate_context\n"}
+,{"stream_name":"stdout","time":30.452798772,"data":"    return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":30.452801988,"data":"  File \"/tmp/gb/grokpred/model.py\", line 61, in jitter\n"}
+,{"stream_name":"stdout","time":30.452805339,"data":"    W[r] += (sigma * W[r].double().std() * noise).to(W.dtype).to(W.device)\n"}
+,{"stream_name":"stdout","time":30.452808739,"data":"             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~\n"}
+,{"stream_name":"stdout","time":30.452812054,"data":"RuntimeError: Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!\n"}
+,{"stream_name":"stdout","time":30.452815527,"data":"\n"}
+,{"stream_name":"stdout","time":35.454123466,"data":"[     25s] gpu0.1 start forks3\n"}
+,{"stream_name":"stdout","time":35.456897211,"data":"[     25s] gpu1.0 start grid0\n"}
+,{"stream_name":"stdout","time":35.457969366,"data":"[     25s] gpu1.1 start grid1\n"}
+,{"stream_name":"stdout","time":45.458737798,"data":"[     35s] gpu0.1 end forks3 rc=1\n"}
+,{"stream_name":"stdout","time":45.459155057,"data":"step       0  test_acc min/med/max 0.008/0.010/0.012  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":45.459165048,"data":"Traceback (most recent call last):\n"}
+,{"stream_name":"stdout","time":45.459168274,"data":"  File \"/tmp/gb/variance.py\", line 121, in \u003cmodule\u003e\n"}
+,{"stream_name":"stdout","time":45.459171758,"data":"    main()\n"}
+,{"stream_name":"stdout","time":45.459174666,"data":"    ~~~~^^\n"}
+,{"stream_name":"stdout","time":45.459177391,"data":"  File \"/tmp/gb/variance.py\", line 114, in main\n"}
+,{"stream_name":"stdout","time":45.459180343,"data":"    meta = train_batch(cfg, reps, out, device=a.device, log_every=a.log_every, stop_rule=STOP_RULE)\n"}
+,{"stream_name":"stdout","time":45.459183359,"data":"  File \"/tmp/gb/grokpred/train.py\", line 188, in train_batch\n"}
+,{"stream_name":"stdout","time":45.459194868,"data":"    apply_events(step, model, D, replicas, meta[\"fork_check\"])\n"}
+,{"stream_name":"stdout","time":45.459199424,"data":"    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":45.459203111,"data":"  File \"/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py\", line 124, in decorate_context\n"}
+,{"stream_name":"stdout","time":45.459224289,"data":"    return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":45.459227506,"data":"  File \"/tmp/gb/grokpred/train.py\", line 90, in apply_events\n"}
+,{"stream_name":"stdout","time":45.459231148,"data":"    model.jitter(r, rep[\"noise_seed\"], rep[\"noise_sigma\"])\n"}
+,{"stream_name":"stdout","time":45.459234318,"data":"    ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n"}
+,{"stream_name":"stdout","time":45.459237312,"data":"  File \"/usr/local/lib/python3.13/dist-packages/torch/utils/_contextlib.py\", line 124, in decorate_context\n"}
+,{"stream_name":"stdout","time":45.459240516,"data":"    return func(*args, **kwargs)\n"}
+,{"stream_name":"stdout","time":45.45924345,"data":"  File \"/tmp/gb/grokpred/model.py\", line 61, in jitter\n"}
+,{"stream_name":"stdout","time":45.459246496,"data":"    W[r] += (sigma * W[r].double().std() * noise).to(W.dtype).to(W.device)\n"}
+,{"stream_name":"stdout","time":45.459249494,"data":"             ~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~\n"}
+,{"stream_name":"stdout","time":45.459259534,"data":"RuntimeError: Expected all tensors to be on the same device, but found at least two devices, cuda:0 and cpu!\n"}
+,{"stream_name":"stdout","time":45.459361617,"data":"\n"}
+,{"stream_name":"stdout","time":50.461149097,"data":"[     40s] gpu0.1 start grid2\n"}
+,{"stream_name":"stdout","time":2645.558387649,"data":"[   2635s] gpu0.1 end grid2 rc=0\n"}
+,{"stream_name":"stdout","time":2645.559376617,"data":"step       0  test_acc min/med/max 0.008/0.011/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":2645.559392402,"data":"step    5000  test_acc min/med/max 0.001/0.005/0.020  collapse med 0.000  625s\n"}
+,{"stream_name":"stdout","time":2645.559396202,"data":"step   10000  test_acc min/med/max 0.326/0.562/0.710  collapse med 0.000  1248s\n"}
+,{"stream_name":"stdout","time":2645.559399442,"data":"step   15000  test_acc min/med/max 0.924/0.967/0.987  collapse med 0.000  1873s\n"}
+,{"stream_name":"stdout","time":2645.559402893,"data":"step   20000  test_acc min/med/max 0.995/0.998/1.000  collapse med 0.000  2496s\n"}
+,{"stream_name":"stdout","time":2645.559406075,"data":"done: /kaggle/working/runs/variance/grid2  (2583.4 s on cuda Tesla T4; 0 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":2645.559409483,"data":"\n"}
+,{"stream_name":"stdout","time":2650.561982775,"data":"[   2640s] gpu0.1 start grid3\n"}
+,{"stream_name":"stdout","time":2925.570965288,"data":"[   2915s] gpu1.0 end grid0 rc=0\n"}
+,{"stream_name":"stdout","time":2925.57214715,"data":"step       0  test_acc min/med/max 0.008/0.011/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":2925.572190271,"data":"step    5000  test_acc min/med/max 0.001/0.006/0.023  collapse med 0.000  693s\n"}
+,{"stream_name":"stdout","time":2925.572197036,"data":"step   10000  test_acc min/med/max 0.378/0.572/0.763  collapse med 0.000  1388s\n"}
+,{"stream_name":"stdout","time":2925.572203939,"data":"step   15000  test_acc min/med/max 0.922/0.971/0.990  collapse med 0.000  2073s\n"}
+,{"stream_name":"stdout","time":2925.572210435,"data":"step   20000  test_acc min/med/max 0.994/0.998/1.000  collapse med 0.000  2746s\n"}
+,{"stream_name":"stdout","time":2925.572216932,"data":"done: /kaggle/working/runs/variance/grid0  (2882.1 s on cuda Tesla T4; 0 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":2925.572306479,"data":"\n"}
+,{"stream_name":"stdout","time":2930.574192128,"data":"[   2920s] gpu1.0 start hyper1\n"}
+,{"stream_name":"stdout","time":2940.574414782,"data":"[   2930s] gpu1.1 end grid1 rc=0\n"}
+,{"stream_name":"stdout","time":2940.574899172,"data":"step       0  test_acc min/med/max 0.007/0.011/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":2940.574915463,"data":"step    5000  test_acc min/med/max 0.001/0.005/0.026  collapse med 0.000  693s\n"}
+,{"stream_name":"stdout","time":2940.574922514,"data":"step   10000  test_acc min/med/max 0.364/0.532/0.754  collapse med 0.000  1388s\n"}
+,{"stream_name":"stdout","time":2940.574960607,"data":"step   15000  test_acc min/med/max 0.909/0.964/0.991  collapse med 0.000  2073s\n"}
+,{"stream_name":"stdout","time":2940.57496774,"data":"step   20000  test_acc min/med/max 0.995/0.998/1.000  collapse med 0.000  2746s\n"}
+,{"stream_name":"stdout","time":2940.57497399,"data":"done: /kaggle/working/runs/variance/grid1  (2894.4 s on cuda Tesla T4; 0 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":2940.574980485,"data":"\n"}
+,{"stream_name":"stdout","time":3650.598888362,"data":"[   3640s] gpu0.0 end hyper0 rc=0\n"}
+,{"stream_name":"stdout","time":3650.599617215,"data":"step       0  test_acc min/med/max 0.007/0.010/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":3650.599647035,"data":"step    5000  test_acc min/med/max 0.000/0.000/0.001  collapse med 0.000  583s\n"}
+,{"stream_name":"stdout","time":3650.599651695,"data":"step   10000  test_acc min/med/max 0.010/0.040/0.124  collapse med 0.000  1207s\n"}
+,{"stream_name":"stdout","time":3650.599655597,"data":"step   15000  test_acc min/med/max 0.271/0.500/0.689  collapse med 0.000  1830s\n"}
+,{"stream_name":"stdout","time":3650.599660035,"data":"step   20000  test_acc min/med/max 0.787/0.888/0.951  collapse med 0.000  2454s\n"}
+,{"stream_name":"stdout","time":3650.599664756,"data":"step   25000  test_acc min/med/max 0.958/0.983/0.995  collapse med 0.000  3053s\n"}
+,{"stream_name":"stdout","time":3650.599669592,"data":"done: /kaggle/working/runs/variance/hyper0  (3622.8 s on cuda Tesla T4; 0 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":3650.599674045,"data":"\n"}
+,{"stream_name":"stdout","time":4395.62372407,"data":"[   4385s] gpu0.1 end grid3 rc=0\n"}
+,{"stream_name":"stdout","time":4395.624310338,"data":"step       0  test_acc min/med/max 0.008/0.011/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":4395.624328595,"data":"step    5000  test_acc min/med/max 0.001/0.005/0.015  collapse med 0.000  621s\n"}
+,{"stream_name":"stdout","time":4395.624333862,"data":"step   10000  test_acc min/med/max 0.307/0.531/0.720  collapse med 0.000  1102s\n"}
+,{"stream_name":"stdout","time":4395.624339695,"data":"step   15000  test_acc min/med/max 0.893/0.966/0.988  collapse med 0.000  1379s\n"}
+,{"stream_name":"stdout","time":4395.624360938,"data":"step   20000  test_acc min/med/max 0.993/0.998/1.000  collapse med 0.000  1656s\n"}
+,{"stream_name":"stdout","time":4395.624366531,"data":"done: /kaggle/working/runs/variance/grid3  (1734.0 s on cuda Tesla T4; 0 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":4395.62437176,"data":"\n"}
+,{"stream_name":"stdout","time":4450.626385563,"data":"[   4440s] gpu1.0 end hyper1 rc=0\n"}
+,{"stream_name":"stdout","time":4450.627057794,"data":"step       0  test_acc min/med/max 0.007/0.010/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":4450.627076418,"data":"step    5000  test_acc min/med/max 0.011/0.040/0.122  collapse med 0.000  312s\n"}
+,{"stream_name":"stdout","time":4450.627082848,"data":"step   10000  test_acc min/med/max 0.301/0.612/0.801  collapse med 0.000  623s\n"}
+,{"stream_name":"stdout","time":4450.627088574,"data":"step   15000  test_acc min/med/max 0.746/0.931/0.983  collapse med 0.000  934s\n"}
+,{"stream_name":"stdout","time":4450.627093704,"data":"step   20000  test_acc min/med/max 0.962/0.988/0.998  collapse med 0.000  1244s\n"}
+,{"stream_name":"stdout","time":4450.627098972,"data":"done: /kaggle/working/runs/variance/hyper1  (1512.1 s on cuda Tesla T4; 0 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":4450.627104256,"data":"\n"}
+,{"stream_name":"stdout","time":4455.627431069,"data":"all done 4445 s; failed: ['forks0', 'forks1', 'forks2', 'forks3']\n"}
+,{"stream_name":"stderr","time":4458.654385389,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":4458.654412957,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":4458.959214807,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":4458.959241489,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":4459.939227192,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":4461.022815273,"data":"[NbConvertApp] Writing 309921 bytes to __results__.html\n"}
+]
