@@ -1,0 +1,10 @@
+{
+ "grokpred/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+ "grokpred/data.py": "0dd7714e9b81cd9a6bc2833f15356a2ff5d23c9c8c4c7a9b55d31f074081da37",
+ "grokpred/model.py": "214b81d93a4ae846c7cca99d8172cbca161670f17aac46c155baee5fa8919b5f",
+ "grokpred/losses.py": "b862dec1e1ec52fc22b7964c6dc98b26f2ebce32d9415cab4cb2f401d5fce042",
+ "grokpred/optim.py": "200d5587d58b36a398d09cbfc5249c68b7782a3ba90f2ab98c8191fce3246c06",
+ "grokpred/train.py": "4ac0481f0fa9195ccdad1e098ed9a527811d115826cab3c81faae53603573849",
+ "variance.py": "0bf8a5d5ff1f7d1440b8cf66ac3e326263e8d1f907564b42930e0aafcf0a1d2d",
+ "step4.py": "c6786bac8810b5c4468501327eff56f66b06ea36337ac1e29f3f4ea2d2f7ca1f"
+}

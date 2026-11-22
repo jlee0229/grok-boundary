@@ -10,10 +10,14 @@ d = ln t95(copy) - ln t95(base), i.e. roughly the fractional change in grokking 
 
 1. Size: how big is a single removal's effect, next to rounding noise (the nudges) and next to the
    spread between unrelated runs? ("Keeps x% of its place" = 1 - mean(d^2) / (2 var), as in step 3.)
-2. Repeatability: removal j and removal j + nudge share the pair but not the rounding noise. If a pair's
-   effect is a property of the pair, d and d' agree; their correlation is the share of the effect that
-   is stable.
-3. Additivity: is the effect of removing two pairs the sum of the two single effects?
+   Within a cell the removals scatter around a common, cell-specific shift (the base run is itself one
+   draw from that scatter), so sizes are also reported within cell: the cell's mean shift, and the sd
+   of single removals around it.
+2. Repeatability: removal j and removal j + nudge share the pair but not the rounding noise. If the
+   outcome is fixed by the resulting training set, d and d' agree. Correlations are within cell (both
+   centered on the cell's mean single-removal shift), so the common shift cannot inflate them.
+3. Additivity: is the effect of removing two pairs the sum of the two single effects? Again within
+   cell; also, do double removals scatter twice as far as single ones (as additive effects would)?
 4. What predicts a pair's effect: whether its mirror (b, a) is also trained on, how many training pairs
    share its answer / its a / its b, how hard the base run finds it early (loss, margin, gradient size,
    gradient alignment with the whole training set), and how its removal changes the training set's
@@ -170,7 +174,9 @@ def main(step4_dir, step3_dir):
     ulp = np.concatenate([c["ulp"] for c in cells])
     drop = np.concatenate([c["drop"] for c in cells])
     dbl = np.array([x for c in cells for x in c["double"]])
-    rep = np.array([x for c in cells for x in c["repeat"]])
+    for c in cells:
+        c["m"] = float(c["drop"].mean())
+    sd_in = float(np.sqrt(np.mean(np.concatenate([(c["drop"] - c["m"]) ** 2 for c in cells]))))
     lines += ["", "## 1. Size of the effect", "",
               "| copies | n | rms d | mean d | keeps this much of a run's place |", "|---|---|---|---|---|",
               f"| one-float-step nudge | {len(ulp)} | {rms(ulp):.4f} | {ulp.mean():+.4f} | {kept(ulp):.2f} |",
@@ -178,15 +184,23 @@ def main(step4_dir, step3_dir):
               f"| two pairs removed | {len(dbl)} | {rms(dbl[:, 0]):.4f} | {dbl[:, 0].mean():+.4f} | {kept(dbl[:, 0]):.2f} |",
               "", "Removing one pair shrinks the training set by 1/2,822; the delay law alone predicts mean d = +0.0017. "
               f"Share of single removals that move t95 by more than the largest nudge in their cell: "
-              f"{np.mean(np.concatenate([np.abs(c['drop']) > np.abs(c['ulp']).max() for c in cells])):.2f}.", ""]
+              f"{np.mean(np.concatenate([np.abs(c['drop']) > np.abs(c['ulp']).max() for c in cells])):.2f}.", "",
+              "Within cell:", "", "| cell | mean d, 1 pair removed | sd around it | mean d, 2 pairs removed | sd around it |", "|---|---|---|---|---|"]
+    for c in cells:
+        dd = np.array([x[0] for x in c["double"]])
+        lines.append(f"| {c['name']} | {c['m']:+.4f} | {c['drop'].std():.4f} | {dd.mean():+.4f} | {dd.std():.4f} |")
+    lines += ["", f"Pooled sd of single removals around their cell's mean: {sd_in:.4f}. As a share of the between-run "
+              f"variance: {sd_in ** 2 / var:.2f}. That share of a run's grokking time changes whenever one training pair "
+              f"changes; the other {1 - sd_in ** 2 / var:.2f} is shared by the run's one-pair neighbours.", ""]
 
     lines += ["## 2. Is a pair's effect a property of the pair?", ""]
+    rep = np.concatenate([np.array(c["repeat"]) - c["m"] for c in cells if c["repeat"]])
     if len(rep):
         r = float(np.corrcoef(rep[:, 0], rep[:, 1])[0, 1])
-        lines += [f"{len(rep)} removals repeated with an extra one-float-step nudge: correlation of d with d' = {r:.2f} "
+        lines += [f"{len(rep)} removals repeated with an extra one-float-step nudge (within cell): correlation of d with d' = {r:.2f} "
                   f"(Spearman {spearman(rep[:, 0], rep[:, 1]):.2f}); rms of (d - d')/sqrt 2 = {rms((rep[:, 0] - rep[:, 1]) / np.sqrt(2)):.4f} "
-                  f"against rms d = {rms(rep.ravel()):.4f}. If d = (pair effect) + (rounding noise), about {max(r, 0):.0%} "
-                  "of a removal's effect belongs to the pair.", ""]
+                  f"against within-cell rms {rms(rep.ravel()):.4f}. So about {max(r, 0):.0%} of a removal's within-cell effect is fixed "
+                  "by the training set it leaves, not by rounding noise.", ""]
 
     # cells that share a mask remove the same pairs (pair_choices depends only on the mask)
     for i in range(len(cells)):
@@ -195,15 +209,19 @@ def main(step4_dir, step3_dir):
             if ci["mask"] == cj["mask"] and np.array_equal(ci["pa"], cj["pa"]) and np.array_equal(ci["pb"], cj["pb"]):
                 lines += [f"Cells {ci['name']} and {cj['name']} share mask {ci['mask']} (inits {ci['init']} and {cj['init']}), "
                           f"so the same {len(ci['drop'])} pairs were removed in both: correlation of d across the two inits = "
-                          f"{np.corrcoef(ci['drop'], cj['drop'])[0, 1]:.2f} (Spearman {spearman(ci['drop'], cj['drop']):.2f}). "
+                          f"{np.corrcoef(ci['drop'], cj['drop'])[0, 1]:.2f} (Spearman {spearman(ci['drop'], cj['drop']):.2f}; "
+                          f"chance level for {len(ci['drop'])} values: about ±{1.96 / np.sqrt(len(ci['drop']) - 1):.2f}). "
                           "Near 0 means a pair's effect depends on the init as much as on the pair.", ""]
 
     lines += ["## 3. Do two removals add up?", ""]
     if len(dbl):
-        s = dbl[:, 1] + dbl[:, 2]
-        slope = float(np.polyfit(s, dbl[:, 0], 1)[0])
-        lines += [f"{len(dbl)} double removals: correlation of d(both) with d(first) + d(second) = {np.corrcoef(s, dbl[:, 0])[0, 1]:.2f}, "
-                  f"slope {slope:.2f} (1 = additive); rms of d(both) = {rms(dbl[:, 0]):.4f} vs rms of the sum = {rms(s):.4f}.", ""]
+        both = np.concatenate([np.array([x[0] for x in c["double"]]) - c["m"] for c in cells])
+        summ = np.concatenate([np.array([x[1] + x[2] for x in c["double"]]) - 2 * c["m"] for c in cells])
+        slope = float(np.polyfit(summ, both, 1)[0])
+        lines += [f"{len(both)} double removals, within cell (each d measured from the cell's mean single-removal shift): "
+                  f"correlation of d(both) with d(first) + d(second) = {np.corrcoef(summ, both)[0, 1]:.2f}, slope {slope:.2f} "
+                  f"(1 = additive, 0 = unrelated); rms of d(both) = {rms(both):.4f} vs rms of the sum = {rms(summ):.4f} "
+                  "(additive effects would make these equal).", ""]
 
     # features, pooled over cells, d centered within each cell
     names = list(cells[0]["feats"])

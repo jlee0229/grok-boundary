@@ -1,0 +1,2 @@
+step       0  test_acc min/med/max 0.008/0.011/0.013  collapse med 0.000  1s
+done: /kaggle/working/runs/step4/early0  (357.3 s on cuda Tesla T4; 64 runs; 0 forks, 0 not identical to their base before perturbation)

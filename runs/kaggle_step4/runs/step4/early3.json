@@ -1,0 +1,544 @@
+{
+ "cfg": {
+  "p": 97,
+  "width": 512,
+  "frac": 0.3,
+  "steps": 3000,
+  "betas": [
+   0.9,
+   0.98
+  ],
+  "init_scale": 1.0,
+  "experiment": "step4",
+  "part": "early",
+  "block": 3,
+  "loss": "margin",
+  "dtype": "float32"
+ },
+ "replicas": [
+  {
+   "init_seed": 0,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 8,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 9,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 10,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 11,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 12,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 13,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 14,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 15,
+   "mask_seed": 12,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 8,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 9,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 10,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 11,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 12,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 13,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 14,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 15,
+   "mask_seed": 13,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 8,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 9,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 10,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 11,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 12,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 13,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 14,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 15,
+   "mask_seed": 14,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 8,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 9,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 10,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 11,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 12,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 13,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 14,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  },
+  {
+   "init_seed": 15,
+   "mask_seed": 15,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "kind": "grid"
+  }
+ ],
+ "device": "cuda",
+ "device_name": "Tesla T4",
+ "torch": "2.11.0+cu130",
+ "threads": 2,
+ "tf32": false,
+ "seconds": 275.5,
+ "nonfinite_loss_at_log_step": null,
+ "complete": true,
+ "stop_rule": null,
+ "stopped_early_at": null,
+ "fork_check": [],
+ "snapshot_replicas": null
+}

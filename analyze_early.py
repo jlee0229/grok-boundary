@@ -11,12 +11,19 @@ runs trained to the end: their t95, final weights, and logs for the replay check
 2. Features of each run at each snapshot step s:
      logged    what a training log already shows: train/test loss and accuracy, median train
                margin, weight norms
-     fourier   how the weights' power is spread over the 48 nonzero frequencies of Z_97, for the a-
-               embedding (rows 0..96 of W_in), the b-embedding (rows 97..193) and the unembedding
-               (W_out). Each run picks its own frequencies, so only permutation-free summaries are
-               used: concentration (inverse participation ratio), share in the top 1 and top 3
-               frequencies, and the sorted top-8 shares. Computed for the weights themselves and for
-               their learned part, W_s - (1 - lr*wd)^s W_0 (AdamW shrinks the init by that factor).
+     fourier (summed)  how the weights' power, summed over neurons, is spread over the 48 nonzero
+               frequencies of Z_97, for the a-embedding (rows 0..96 of W_in), the b-embedding (rows
+               97..193) and the unembedding (W_out). Each run picks its own frequencies, so only
+               permutation-free summaries are used: concentration (inverse participation ratio), share
+               in the top 1 and top 3 frequencies, and the sorted top-8 shares. Computed for the weights
+               themselves and for their learned part, W_s - (1 - lr*wd)^s W_0 (AdamW shrinks the init by
+               that factor).
+     fourier (per neuron)  the same question asked of each hidden neuron separately. A grokked network
+               here is periodic neuron by neuron (each neuron's embedding sits mostly at one frequency)
+               while the neurons together use all 48 frequencies, so the summed spectrum stays nearly
+               flat. Features: quantiles over neurons of the share of a neuron's power at its top
+               frequency, for the three matrices, and how often a neuron's top frequency agrees between
+               its a-embedding, b-embedding and unembedding.
 3. Prediction of ln t95 for runs whose mask AND init were both left out of the fit: 4 x 4 crossed
    folds (hold out 4 masks x 4 inits, fit on the 12 x 12 runs that share neither), ridge regression
    with the penalty chosen by the same kind of crossed split inside the training runs. Reported as
@@ -114,6 +121,20 @@ def spectral_summary(power):
     return np.concatenate([np.stack(feats, -1), srt[:, :8]], -1).ravel()
 
 
+def per_neuron(W_in, W_out):
+    """Per-neuron Fourier concentration: [3 matrices x (top-1 share at quantiles 25/50/75/90, mean IPR/48)]
+    plus agreement of the neurons' top frequency between a and b, and between a and the unembedding."""
+    tops, feats = [], []
+    for M in (W_in[:P], W_in[P:], W_out.T):              # [97, width]: column n is neuron n
+        pw = (np.abs(np.fft.rfft(M, axis=0)) ** 2)[1:]    # [48, width]
+        share = pw / pw.sum(0, keepdims=True)
+        top1 = share.max(0)
+        feats += list(np.quantile(top1, [0.25, 0.5, 0.75, 0.9])) + [float((share ** 2).sum(0).mean())]
+        tops.append(share.argmax(0))
+    feats += [float(np.mean(tops[0] == tops[1])), float(np.mean(tops[0] == tops[2]))]
+    return np.array(feats)
+
+
 def features(run, s):
     shrink = (1 - LR * WD) ** s
     learned_in = run["W_in"][s] - shrink * run["W_in"][0]
@@ -123,7 +144,10 @@ def features(run, s):
               lg["margin_med"], np.log(lg["l2_in"]), np.log(lg["l2_out"])]
     four_w = spectral_summary(spectrum(run["W_in"][s], run["W_out"][s]))
     four_l = spectral_summary(spectrum(learned_in, learned_out)) if s > 0 else np.zeros_like(four_w)
-    return {"logged": np.array(logged), "fourier": np.concatenate([four_w, four_l])}
+    neur_w = per_neuron(run["W_in"][s], run["W_out"][s])
+    neur_l = per_neuron(learned_in, learned_out) if s > 0 else np.zeros_like(neur_w)
+    return {"logged": np.array(logged), "fourier": np.concatenate([four_w, four_l]),
+            "neuron": np.concatenate([neur_w, neur_l])}
 
 
 def key_share(run, s, n_key=6):
@@ -201,14 +225,24 @@ def main(step4_dir, step3_dir):
         F = np.array([features(r, s)["logged"] for r in runs])
         lines.append(f"| {s} | " + " | ".join(f"{spearman(F[:, j], y):+.2f}" for j in range(F.shape[1])) + " |")
     lines.append("")
+    names = [n for m in ("a", "b", "out") for n in [f"{m} top1 q25", f"{m} top1 q50", f"{m} top1 q75", f"{m} top1 q90", f"{m} IPR"]]
+    names += ["top freq a = b", "top freq a = out"]
+    lines += ["## Per-neuron Fourier concentration of the weights (Spearman with ln t95, all runs)", "",
+              "| step | median top-1 share (a) | " + " | ".join(names) + " |", "|---" * (len(names) + 2) + "|"]
+    for s in steps:
+        Fn = np.array([per_neuron(r["W_in"][s], r["W_out"][s]) for r in runs])
+        lines.append(f"| {s} | {np.median(Fn[:, 1]):.3f} | " + " | ".join(f"{spearman(Fn[:, j], y):+.2f}" for j in range(Fn.shape[1])) + " |")
+    lines.append("")
 
     # out-of-fold prediction
-    sets = {"logged": lambda f: f["logged"], "fourier": lambda f: f["fourier"],
-            "logged + fourier": lambda f: np.concatenate([f["logged"], f["fourier"]])}
+    sets = {"logged": lambda f: f["logged"], "fourier (summed)": lambda f: f["fourier"],
+            "fourier (per neuron)": lambda f: f["neuron"],
+            "logged + per neuron": lambda f: np.concatenate([f["logged"], f["neuron"]])}
+    feats = {(i, s): features(r, s) for i, r in enumerate(runs) for s in steps}
     res = {}
     for name, pick in sets.items():
         for s in steps:
-            X = np.array([pick(features(r, s)) for r in runs])
+            X = np.array([pick(feats[i, s]) for i in range(len(runs))])
             X = X[:, X.std(0) > 0]                      # e.g. the learned part is exactly 0 at step 0
             res[name, s] = predict_out_of_fold(X, y, masks, inits) if X.shape[1] else (np.nan, np.nan)
     lines += ["## Predicting ln t95 for held-out masks and inits (ridge, 4 x 4 crossed folds)", "",

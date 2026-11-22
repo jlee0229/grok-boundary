@@ -1,0 +1,66 @@
+[
+ {
+  "job": "pairs1",
+  "gpu": 0,
+  "worker": 1,
+  "start": 0,
+  "end": 4045,
+  "rc": 0
+ },
+ {
+  "job": "pairs3",
+  "gpu": 1,
+  "worker": 1,
+  "start": 0,
+  "end": 4075,
+  "rc": 0
+ },
+ {
+  "job": "pairs0",
+  "gpu": 0,
+  "worker": 0,
+  "start": 0,
+  "end": 4150,
+  "rc": 0
+ },
+ {
+  "job": "pairs2",
+  "gpu": 1,
+  "worker": 0,
+  "start": 0,
+  "end": 4250,
+  "rc": 0
+ },
+ {
+  "job": "early0",
+  "gpu": 0,
+  "worker": 1,
+  "start": 4050,
+  "end": 4415,
+  "rc": 0
+ },
+ {
+  "job": "early1",
+  "gpu": 1,
+  "worker": 1,
+  "start": 4080,
+  "end": 4450,
+  "rc": 0
+ },
+ {
+  "job": "early2",
+  "gpu": 0,
+  "worker": 0,
+  "start": 4155,
+  "end": 4470,
+  "rc": 0
+ },
+ {
+  "job": "early3",
+  "gpu": 1,
+  "worker": 0,
+  "start": 4255,
+  "end": 4540,
+  "rc": 0
+ }
+]

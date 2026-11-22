@@ -12,7 +12,7 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 | 1. Numerics audit | Does float32 softmax collapse change whether/when the p=97 MLP groks, depending on weight decay and Adam eps? Which loss/dtype should later steps use? | done: use `margin32`, eps 1e-8 (see "Step 1 results") |
 | 2. Locate the boundary | Where is P(grok) ≈ 0.5 as a function of train fraction, and does it move with the step budget? | done: sharp boundary following a delay law, f_c ≈ 0.19 (see "Step 2 results") |
 | 3. Crossed variance decomposition | How much outcome variance comes from the split, the init, their interaction, and numerics (thread count, device, one-bit flips)? | done: spread is 95% deterministic, mostly mask-x-init, and very sensitive to single training pairs (see "Step 3 results") |
-| 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): running (a) prediction from early training and (b) single-pair removals (see "Step 4") |
+| 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): done: per-neuron periodicity at step 500 already predicts t95 (R² 0.33), 0.59 by step 3,000; about 35% of the spread is a deterministic deviation that changes with any single training pair (see "Step 4 results") |
 | 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | not started |
 | 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | not started |
 
@@ -267,7 +267,7 @@ first pass.
   effect on the Fourier content of the training set)? That is a question the H1/H2 math can address.
 
 
-## Step 4: predicting single runs (running)
+## Step 4: predicting single runs
 
 At fraction 0.30, weight decay 1 (`step4.py`), in one Kaggle notebook (`grok-boundary-step4`, T4 x2):
 - **early** ((a), 4 blocks): replays the 256 step-3 grid runs for their first 3,000 steps (~20% of the
@@ -287,6 +287,54 @@ At fraction 0.30, weight decay 1 (`step4.py`), in one Kaggle notebook (`grok-bou
   relates each pair's effect to its mirror, its answer class, how hard the base run finds it early (loss,
   margin, gradient size and alignment, from the base run's weights at steps 0–8,000), and how its removal
   changes the training set's Fourier content at the frequencies the base run ends up using.
+
+### Step 4 results (2026-11-22)
+
+Kaggle T4 ×2, 76 min, no queue wait. Full output: `runs/kaggle_step4/runs/step4/SUMMARY_early.md`,
+`SUMMARY_pairs.md`, `early.png`. The weight snapshots (`*.snaps.pt`, ~390 MB) are not in the repo.
+
+**(a) Early training.**
+1. **The replays are exact.** All 31 logged steps of all 15 logged quantities equal step 3's, so the
+   snapshots are the trajectories whose t95 step 3 measured.
+2. **Each neuron becomes periodic, but the network as a whole uses every frequency.** At the end, a
+   neuron's a-embedding has a median 80% of its power at one frequency, and across neurons all 48
+   frequencies appear; the spectrum summed over neurons stays nearly flat (the top 6 frequencies hold 16%).
+   So summed spectra carry no signal (R² ≈ 0 at every step) and per-neuron measures do. This also bears on
+   step 6: this MLP does not pick a small set of key frequencies.
+3. **How periodic the neurons have become predicts t95 early.** Ridge regression on per-neuron Fourier
+   concentration (quantiles over neurons of the top-frequency share, for the a-, b- and output embeddings,
+   and how often a neuron's top frequency agrees across them), for runs whose mask and init were both held
+   out of the fit:
+
+   | snapshot step (median t95 = 14,263) | 0 | 500 | 1,000 | 2,000 | 3,000 |
+   |---|---|---|---|---|---|
+   | logged metrics (loss, accuracy, margin, norms) | −0.02 | 0.05 | 0.13 | 0.25 | 0.33 |
+   | per-neuron Fourier concentration | −0.02 | **0.33** | 0.37 | 0.51 | **0.59** |
+
+   (out-of-fold R² of ln t95; Spearman reaches 0.56 at step 500 and 0.76 at step 3,000). Runs whose neurons
+   sharpen faster grok sooner: the 75th percentile of a neuron's top-frequency share has Spearman −0.42 with
+   ln t95 at step 500 and −0.64 at step 3,000. Nothing at step 0 predicts (R² ≤ 0).
+
+**(b) Single-pair removals.**
+4. **One removal moves t95 by ~3% around a cell-specific shift.** Within each cell, single removals
+   scatter with sd 0.030 around a common shift of +5.9%, −4.1%, +0.4% and −1.8% from the base run
+   (the base run is itself one draw from that scatter). Two removals give the same shift and the same
+   scatter (sd 0.028–0.035), not twice the shift and √2 times the scatter.
+5. **So about 35% of the between-run variance changes whenever one training pair changes, and 65% is
+   shared by a run's one-pair neighbours.** This matches step 3, where one swap kept 71% of a run's place.
+6. **That 35% is deterministic but unstructured.** Repeating 64 removals with an extra one-float-step
+   nudge gives correlation 0.85 within cell (rounding noise is 0.012 of the 0.031), so the outcome is fixed
+   by the training set left behind. But the same 64 pairs removed under another init (mask 5, inits 9 and 11)
+   correlate at only 0.16, two removals barely add (within-cell slope 0.27), and none of the pair properties
+   tested predicts the effect (|Spearman| ≤ 0.13 over 256 removals, for: mirror (b, a) trained or not, class
+   size, row and column counts, the base run's loss, margin, gradient size and gradient alignment for the
+   pair at steps 0–8,000, and the change in the class-count spectrum).
+
+What this means. A predictor that is smooth in the training set can explain at most ~65% of the spread at
+a fixed fraction; the rest behaves like a deterministic hash of (training set, init). Per-neuron
+periodicity at step 3,000 already reaches R² 0.59. Open questions: can early training also see the
+"hash" part (snapshots of every removal copy would tell), and how late does removing a pair still change
+t95?
 
 ## Conventions
 

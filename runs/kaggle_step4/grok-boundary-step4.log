@@ -1,0 +1,65 @@
+[{"stream_name":"stdout","time":10.528833126,"data":"torch 2.11.0+cu130 ['Tesla T4', 'Tesla T4']\n"}
+,{"stream_name":"stdout","time":10.529769513,"data":"[      0s] gpu0.0 start pairs0\n"}
+,{"stream_name":"stdout","time":10.530591841,"data":"[      0s] gpu0.1 start pairs1\n"}
+,{"stream_name":"stdout","time":10.532134949,"data":"[      0s] gpu1.0 start pairs2\n"}
+,{"stream_name":"stdout","time":10.534247728,"data":"[      0s] gpu1.1 start pairs3\n"}
+,{"stream_name":"stdout","time":4055.671491938,"data":"[   4045s] gpu0.1 end pairs1 rc=0\n"}
+,{"stream_name":"stdout","time":4055.672648846,"data":"step       0  test_acc min/med/max 0.010/0.010/0.010  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":4055.672668015,"data":"step    5000  test_acc min/med/max 0.002/0.004/0.007  collapse med 0.000  981s\n"}
+,{"stream_name":"stdout","time":4055.672671524,"data":"step   10000  test_acc min/med/max 0.433/0.524/0.646  collapse med 0.000  1963s\n"}
+,{"stream_name":"stdout","time":4055.672674867,"data":"step   15000  test_acc min/med/max 0.937/0.960/0.982  collapse med 0.000  2944s\n"}
+,{"stream_name":"stdout","time":4055.67268437,"data":"step   20000  test_acc min/med/max 0.995/0.998/1.000  collapse med 0.000  3925s\n"}
+,{"stream_name":"stdout","time":4055.672687572,"data":"done: /kaggle/working/runs/step4/pairs1  (4022.8 s on cuda Tesla T4; 101 runs; 100 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":4055.672690838,"data":"\n"}
+,{"stream_name":"stdout","time":4060.674602207,"data":"[   4050s] gpu0.1 start early0\n"}
+,{"stream_name":"stdout","time":4085.676254121,"data":"[   4075s] gpu1.1 end pairs3 rc=0\n"}
+,{"stream_name":"stdout","time":4085.676744953,"data":"step       0  test_acc min/med/max 0.012/0.012/0.012  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":4085.676761701,"data":"step    5000  test_acc min/med/max 0.003/0.005/0.010  collapse med 0.000  988s\n"}
+,{"stream_name":"stdout","time":4085.676807494,"data":"step   10000  test_acc min/med/max 0.426/0.528/0.649  collapse med 0.000  1976s\n"}
+,{"stream_name":"stdout","time":4085.676815203,"data":"step   15000  test_acc min/med/max 0.935/0.966/0.985  collapse med 0.000  2964s\n"}
+,{"stream_name":"stdout","time":4085.676821081,"data":"step   20000  test_acc min/med/max 0.996/0.998/1.000  collapse med 0.000  3955s\n"}
+,{"stream_name":"stdout","time":4085.676826719,"data":"done: /kaggle/working/runs/step4/pairs3  (4055.9 s on cuda Tesla T4; 101 runs; 100 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":4085.676832376,"data":"\n"}
+,{"stream_name":"stdout","time":4090.678239773,"data":"[   4080s] gpu1.1 start early1\n"}
+,{"stream_name":"stdout","time":4160.683459049,"data":"[   4150s] gpu0.0 end pairs0 rc=0\n"}
+,{"stream_name":"stdout","time":4160.68390134,"data":"step       0  test_acc min/med/max 0.012/0.012/0.012  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":4160.683911866,"data":"step    5000  test_acc min/med/max 0.002/0.004/0.009  collapse med 0.000  980s\n"}
+,{"stream_name":"stdout","time":4160.683915194,"data":"step   10000  test_acc min/med/max 0.393/0.481/0.597  collapse med 0.000  1962s\n"}
+,{"stream_name":"stdout","time":4160.683918535,"data":"step   15000  test_acc min/med/max 0.909/0.954/0.980  collapse med 0.000  2943s\n"}
+,{"stream_name":"stdout","time":4160.683921423,"data":"step   20000  test_acc min/med/max 0.994/0.998/1.000  collapse med 0.000  3924s\n"}
+,{"stream_name":"stdout","time":4160.683924335,"data":"done: /kaggle/working/runs/step4/pairs0  (4133.8 s on cuda Tesla T4; 101 runs; 100 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":4160.683927889,"data":"\n"}
+,{"stream_name":"stdout","time":4165.686303397,"data":"[   4155s] gpu0.0 start early2\n"}
+,{"stream_name":"stdout","time":4260.690488726,"data":"[   4250s] gpu1.0 end pairs2 rc=0\n"}
+,{"stream_name":"stdout","time":4260.693599444,"data":"step       0  test_acc min/med/max 0.012/0.012/0.012  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":4260.693618696,"data":"step    5000  test_acc min/med/max 0.002/0.005/0.009  collapse med 0.000  987s\n"}
+,{"stream_name":"stdout","time":4260.693624763,"data":"step   10000  test_acc min/med/max 0.383/0.476/0.595  collapse med 0.000  1976s\n"}
+,{"stream_name":"stdout","time":4260.693628955,"data":"step   15000  test_acc min/med/max 0.901/0.945/0.969  collapse med 0.000  2964s\n"}
+,{"stream_name":"stdout","time":4260.693632954,"data":"step   20000  test_acc min/med/max 0.991/0.997/0.999  collapse med 0.000  3955s\n"}
+,{"stream_name":"stdout","time":4260.693637104,"data":"done: /kaggle/working/runs/step4/pairs2  (4233.2 s on cuda Tesla T4; 101 runs; 100 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":4260.694363262,"data":"\n"}
+,{"stream_name":"stdout","time":4265.696123858,"data":"[   4255s] gpu1.0 start early3\n"}
+,{"stream_name":"stdout","time":4425.705816258,"data":"[   4415s] gpu0.1 end early0 rc=0\n"}
+,{"stream_name":"stdout","time":4425.706757002,"data":"step       0  test_acc min/med/max 0.008/0.011/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":4425.706774255,"data":"done: /kaggle/working/runs/step4/early0  (357.3 s on cuda Tesla T4; 64 runs; 0 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":4425.706781049,"data":"\n"}
+,{"stream_name":"stdout","time":4460.708133078,"data":"[   4450s] gpu1.1 end early1 rc=0\n"}
+,{"stream_name":"stdout","time":4460.708526822,"data":"step       0  test_acc min/med/max 0.007/0.011/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":4460.708541232,"data":"done: /kaggle/working/runs/step4/early1  (361.5 s on cuda Tesla T4; 64 runs; 0 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":4460.708548148,"data":"\n"}
+,{"stream_name":"stdout","time":4480.709396924,"data":"[   4470s] gpu0.0 end early2 rc=0\n"}
+,{"stream_name":"stdout","time":4480.710222396,"data":"step       0  test_acc min/med/max 0.008/0.011/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":4480.710251846,"data":"done: /kaggle/working/runs/step4/early2  (307.0 s on cuda Tesla T4; 64 runs; 0 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":4480.710260582,"data":"\n"}
+,{"stream_name":"stdout","time":4550.712430435,"data":"[   4540s] gpu1.0 end early3 rc=0\n"}
+,{"stream_name":"stdout","time":4550.713008744,"data":"step       0  test_acc min/med/max 0.008/0.011/0.013  collapse med 0.000  1s\n"}
+,{"stream_name":"stdout","time":4550.713034067,"data":"done: /kaggle/working/runs/step4/early3  (275.5 s on cuda Tesla T4; 64 runs; 0 forks, 0 not identical to their base before perturbation)\n"}
+,{"stream_name":"stdout","time":4550.713038255,"data":"\n"}
+,{"stream_name":"stdout","time":4555.713248472,"data":"all done 4545 s; failed: []\n"}
+,{"stream_name":"stderr","time":4558.701401721,"data":"/usr/local/lib/python3.13/dist-packages/mistune.py:435: SyntaxWarning: invalid escape sequence '\\|'\n"}
+,{"stream_name":"stderr","time":4558.70144038,"data":"  cells[i][c] = re.sub('\\\\\\\\\\|', '|', cell)\n"}
+,{"stream_name":"stderr","time":4559.081395827,"data":"/usr/local/lib/python3.13/dist-packages/nbconvert/filters/filter_links.py:36: SyntaxWarning: invalid escape sequence '\\_'\n"}
+,{"stream_name":"stderr","time":4559.081420607,"data":"  text = re.sub(r'_', '\\_', text) # Escape underscores in display text\n"}
+,{"stream_name":"stderr","time":4560.033341093,"data":"[NbConvertApp] Converting notebook __script__.ipynb to html\n"}
+,{"stream_name":"stderr","time":4561.210539321,"data":"[NbConvertApp] Writing 315278 bytes to __results__.html\n"}
+]
