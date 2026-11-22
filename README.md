@@ -12,7 +12,7 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 | 1. Numerics audit | Does float32 softmax collapse change whether/when the p=97 MLP groks, depending on weight decay and Adam eps? Which loss/dtype should later steps use? | done: use `margin32`, eps 1e-8 (see "Step 1 results") |
 | 2. Locate the boundary | Where is P(grok) ≈ 0.5 as a function of train fraction, and does it move with the step budget? | done: sharp boundary following a delay law, f_c ≈ 0.19 (see "Step 2 results") |
 | 3. Crossed variance decomposition | How much outcome variance comes from the split, the init, their interaction, and numerics (thread count, device, one-bit flips)? | done: spread is 95% deterministic, mostly mask-x-init, and very sensitive to single training pairs (see "Step 3 results") |
-| 4. Step-0 predictors | Do statistics of the init and the split predict the outcome on held-out splits/inits? | next; step 3 changes what is worth trying (see "What this means for step 4") |
+| 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): running (a) prediction from early training and (b) single-pair removals (see "Step 4") |
 | 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | not started |
 | 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | not started |
 
@@ -24,11 +24,15 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 - `grokpred/optim.py`: `BatchedAdamW`, AdamW with a separate lr / weight decay / eps per replica.
 - `grokpred/losses.py`: cross-entropy three ways (`ce32`, `ce64`, `margin32`) and the softmax-collapse diagnostics.
 - `grokpred/train.py`: full-batch training loop with logging (accuracy, loss, margins, collapse share, L2 and L∞ norms),
-  an optional early stop once every replica has grokked and held it, and optional mid-run perturbations
-  (one weight moved by one float step, or one train pair swapped with a test pair) for fork experiments.
+  an optional early stop once every replica has grokked and held it, optional mid-run perturbations for fork
+  experiments (one weight moved by one float step, noise on every weight, training pairs swapped with test
+  pairs, or training pairs left out of the loss), and optional weight snapshots at chosen steps.
 - `audit.py`: step 1 grid. `analyze_audit.py`: step 1 tables and figures.
 - `boundary.py`: step 2 sweep (one train fraction per launch). `analyze_boundary.py`: step 2 tables and figures.
 - `variance.py`: step 3 (crossed 16 x 16 grid, fork runs, and two other weight decays at one fraction). `analyze_variance.py`: step 3 summary.
+  `analyze_drift.py`: follow-up on step 3's forks (does early drift explain how far t95 moves?).
+- `step4.py`: step 4 (early-training replays with weight snapshots; single- and double-pair removals).
+  `analyze_early.py` and `analyze_pairs.py`: step 4 summaries.
 - `kaggle_launch.py`: packs one experiment's code into a private Kaggle notebook (T4 x2, internet off) with a
   small job scheduler, and pushes it (`KAGGLE_USERNAME=<you> python kaggle_launch.py --experiment boundary --push`).
 - `tests/test_train.py`: the early stop and the fork perturbations (forks stay bit-identical to their twin until perturbed).
@@ -235,6 +239,17 @@ and weight norms each reach |ρ| ≈ 0.45–0.65 (e.g. test loss: 0.47 at fracti
 the way they reach ≈ 0.9 (fraction 0.4 at step 3,000: 0.91). These are the "loss features early in
 training" baseline a step-0 predictor has to beat.
 
+### Follow-up: is a swapped pair just a large perturbation? (`analyze_drift.py`)
+
+If the fork kinds only differed in size, how far a fork's test loss has drifted from its base's by step
+1,000 should explain how much its t95 moves, whatever the kind. Over the 256 forks perturbed at step 0 or 100:
+- Drift explains it only loosely: Spearman of drift with |d ln t95| is 0.36.
+- At equal drift the kind still matters (permutation p = 0.001): a pair swap moves t95 about 1.3x as much
+  as weight noise, a one-weight nudge about 0.6x as much.
+A likely reason: a swapped pair keeps acting at every step (the training set stays different), while a
+weight perturbation acts once and can partly wash out. Test-loss drift is a crude distance, so this is a
+first pass.
+
 ## What this means for step 4
 
 - At weight decay 1, "will this run grok by T?" is answered by the fraction alone, through the delay law,
@@ -251,6 +266,27 @@ training" baseline a step-0 predictor has to beat.
   (b) **explain the single-pair sensitivity**: which swaps move t95 most (the pair's class, its row, its
   effect on the Fourier content of the training set)? That is a question the H1/H2 math can address.
 
+
+## Step 4: predicting single runs (running)
+
+At fraction 0.30, weight decay 1 (`step4.py`), in one Kaggle notebook (`grok-boundary-step4`, T4 x2):
+- **early** ((a), 4 blocks): replays the 256 step-3 grid runs for their first 3,000 steps (~20% of the
+  way to t95), saving every run's weights at steps 0, 500, 1,000, 2,000 and 3,000. Runs on the same GPU type
+  are bit-reproducible, so these are the trajectories whose t95 step 3 measured; `analyze_early.py` first
+  checks the replayed logs against step 3's. It then predicts ln t95 from the logged metrics and from
+  permutation-free summaries of the weights' Fourier spectra (for the weights and for their learned part,
+  W_s − (1 − lr·wd)^s W_0), for runs whose mask and init were both held out of the fit (4 x 4 crossed folds,
+  ridge regression). The ceiling is set by rounding noise: a nudge at step 0 keeps 95% of a run's place,
+  at step 1,000 99%.
+- **pairs** ((b), 4 blocks): one (mask, init) cell per block (masks 5, 5, 15, 3 with inits 9, 11, 5, 6), each
+  trained 101 times in one batch: the base run, 4 one-float-step nudges (the rounding-noise floor), 64 single
+  removals (32 pairs whose mirror (b, a) is also a training pair, 32 whose mirror is not), 16 of those
+  removals repeated with an extra nudge (is a pair's effect a property of the pair?), and 16 double removals
+  (do effects add?). A removed pair gets weight 0 in the training loss and stays out of the test set. The two
+  mask-5 cells remove the same pairs, so a pair's effect can be compared across inits. `analyze_pairs.py`
+  relates each pair's effect to its mirror, its answer class, how hard the base run finds it early (loss,
+  margin, gradient size and alignment, from the base run's weights at steps 0–8,000), and how its removal
+  changes the training set's Fourier content at the frequencies the base run ends up using.
 
 ## Conventions
 

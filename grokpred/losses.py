@@ -39,16 +39,25 @@ def margins(logits, y):
     return z_y - torch.logsumexp(others, dim=-1)
 
 
-def training_loss(kind: str, logits, y):
+def training_loss(kind: str, logits, y, w=None):
     """Mean loss per replica, shape [R]. Sum this over replicas before .backward(): replica r's
-    loss only depends on replica r's weights, so each one still gets its own gradient."""
+    loss only depends on replica r's weights, so each one still gets its own gradient.
+
+    w: optional per-example weights [R, n] (1 = use, 0 = leave out). With w the mean is taken over
+    the examples that are kept, so w = 0 on one example is exactly training without it. Without w
+    the plain mean is used (bit-identical to earlier steps)."""
     if kind == "ce":
-        return per_example_ce(logits, y).mean(-1)
-    if kind == "ce64":
-        return per_example_ce(logits.double(), y).mean(-1)
-    if kind == "margin":
-        return F.softplus(-margins(logits, y)).mean(-1)
-    raise ValueError(f"unknown loss kind {kind!r}")
+        per = per_example_ce(logits, y)
+    elif kind == "ce64":
+        per = per_example_ce(logits.double(), y)
+    elif kind == "margin":
+        per = F.softplus(-margins(logits, y))
+    else:
+        raise ValueError(f"unknown loss kind {kind!r}")
+    if w is None:
+        return per.mean(-1)
+    w = w.to(per.dtype)
+    return (per * w).sum(-1) / w.sum(-1)
 
 
 @torch.no_grad()

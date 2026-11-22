@@ -17,9 +17,16 @@ Optional per-replica perturbations ("forks"), keys in a replica's dict:
                        after `noise_at` steps, add Gaussian noise of relative size noise_sigma to every weight
   swap_at, swap_seed[, swap_n]
                        after `swap_at` steps, swap swap_n (default 1) training pairs with test pairs
+  drop_at, drop_pairs  after `drop_at` steps, leave the training pairs drop_pairs = [[a, b], ...] out of
+                       the training loss (weight 0). The test set is unchanged, so every copy is scored
+                       on the same test pairs. Train-set logs (accuracy, margins) still include them.
   base                 index of the unperturbed twin in the same batch (same mask, init, settings).
                        Just before the perturbation, the largest difference between the two is
                        recorded in meta["fork_check"]; it should be exactly 0.
+
+Optional weight snapshots (`snapshot_steps`): the weights of every replica at those steps (before that
+step's update, i.e. after that many updates), saved as float16 to <out_path>.snaps.pt; with
+`snapshot_replicas`, only those replicas (in that order).
 
 Optional early stop (`stop_rule`): a batch ends before the step budget once every replica has kept test
 accuracy >= threshold for `patience` steps. Only whole batches stop, so no replica's run is cut short
@@ -77,7 +84,8 @@ class GrokStopper:
 def apply_events(step, model, D, replicas, fork_check):
     for r, rep in enumerate(replicas):
         ulp, swap, noise = rep.get("ulp_at") == step, rep.get("swap_at") == step, rep.get("noise_at") == step
-        if not (ulp or swap or noise):
+        drop = rep.get("drop_at") == step
+        if not (ulp or swap or noise or drop):
             continue
         if "base" in rep:
             b = rep["base"]
@@ -90,6 +98,11 @@ def apply_events(step, model, D, replicas, fork_check):
             model.jitter(r, rep["noise_seed"], rep["noise_sigma"])
         if swap:
             swap_pair(D, r, rep["swap_seed"], rep.get("swap_n", 1))
+        if drop:
+            for a, b in rep["drop_pairs"]:
+                hit = ((D["a_tr"][r] == a) & (D["b_tr"][r] == b)).nonzero().flatten()
+                assert len(hit) == 1, f"pair ({a}, {b}) is not in replica {r}'s training set"
+                D["w_tr"][r, hit] = 0
 
 
 @torch.no_grad()
@@ -121,7 +134,7 @@ def evaluate(model, D):
     return {k: v.cpu().double().numpy() for k, v in out.items()}
 
 
-def _save(out_path, steps_logged, logs, meta, model=None):
+def _save(out_path, steps_logged, logs, meta, model=None, snaps=None):
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     np.savez_compressed(out_path + ".npz", step=np.array(steps_logged),
                         **{k: np.stack(v) for k, v in logs.items()})
@@ -130,13 +143,18 @@ def _save(out_path, steps_logged, logs, meta, model=None):
     if model is not None:
         torch.save({"W_in": model.W_in.detach().cpu(), "W_out": model.W_out.detach().cpu()},
                    out_path + ".final.pt")
+    if snaps and snaps["step"]:
+        torch.save({"step": snaps["step"], "W_in": torch.stack(snaps["W_in"]), "W_out": torch.stack(snaps["W_out"])},
+                   out_path + ".snaps.pt")
 
 
 def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_every=100,
-                save_every=10_000, verbose=True, stop_rule=None):
+                save_every=10_000, verbose=True, stop_rule=None, snapshot_steps=None, snapshot_replicas=None):
     """cfg: shared settings {p, width, frac, steps, loss, dtype, betas, init_scale}.
     replicas: list of dicts {init_seed, mask_seed, lr, wd, eps[, ulp_flip]}.
     stop_rule: None, or {"threshold": 0.95, "patience": 5000} to end the batch early (see GrokStopper).
+    snapshot_steps: None, or steps at which to keep every replica's weights (float16, <out_path>.snaps.pt).
+    snapshot_replicas: None (all), or the replica indices to keep in those snapshots.
     Saves <out_path>.npz (logs, shape [n_logs, R]), <out_path>.json (cfg, replicas, environment) and
     <out_path>.final.pt (final weights)."""
     device = pick_device(device)
@@ -146,6 +164,8 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
         raise ValueError("MPS has no float64: run ce64 / float64 configs on CPU or CUDA")
 
     D = batched_split(cfg["p"], cfg["frac"], [r["mask_seed"] for r in replicas], device)
+    if any(r.get("drop_at") is not None for r in replicas):
+        D["w_tr"] = torch.ones(D["y_tr"].shape, dtype=dtype, device=device)   # 1 = pair is trained on
     model = BatchedMLP(cfg["p"], cfg["width"], [r["init_seed"] for r in replicas],
                        cfg.get("init_scale", 1.0), dtype,
                        ulp_flips=[r.get("ulp_flip") for r in replicas]).to(device)
@@ -163,9 +183,17 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
     }
     stopper = GrokStopper(len(replicas), **stop_rule) if stop_rule else None
     logs, steps_logged = {}, []
+    snaps = {"step": [], "W_in": [], "W_out": []}
+    snapshot_steps = set(snapshot_steps or [])
+    keep = slice(None) if snapshot_replicas is None else torch.tensor(snapshot_replicas)
+    meta["snapshot_replicas"] = snapshot_replicas
     t0 = time.time()
     for step in range(cfg["steps"] + 1):
         is_last = step == cfg["steps"]
+        if step in snapshot_steps:
+            snaps["step"].append(step)
+            snaps["W_in"].append(model.W_in.detach().to("cpu", torch.float16)[keep])
+            snaps["W_out"].append(model.W_out.detach().to("cpu", torch.float16)[keep])
         if step % log_every == 0 or is_last:
             row = evaluate(model, D)
             for k, v in row.items():
@@ -187,10 +215,10 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
             break
         apply_events(step, model, D, replicas, meta["fork_check"])
         opt.zero_grad()
-        loss = training_loss(cfg["loss"], model(D["a_tr"], D["b_tr"]), D["y_tr"])   # [R]
+        loss = training_loss(cfg["loss"], model(D["a_tr"], D["b_tr"]), D["y_tr"], D.get("w_tr"))   # [R]
         loss.sum().backward()
         opt.step()
 
     meta["seconds"], meta["complete"] = round(time.time() - t0, 1), True
-    _save(out_path, steps_logged, logs, meta, model)
+    _save(out_path, steps_logged, logs, meta, model, snaps)
     return meta

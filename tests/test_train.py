@@ -119,12 +119,73 @@ def test_all_fork_kinds_run_on_the_gpu(tmp_path):
     # Every perturbation must work when the weights live on a GPU (a CPU-only test missed a device bug).
     base = dict(init_seed=0, mask_seed=0, lr=1e-2, wd=1.0, eps=1e-8)
     reps = [base, dict(base, ulp_at=2, ulp_seed=1, base=0), dict(base, noise_at=2, noise_seed=2, noise_sigma=1e-3, base=0),
-            dict(base, swap_at=2, swap_seed=3, swap_n=4, base=0)]
+            dict(base, swap_at=2, swap_seed=3, swap_n=4, base=0), dict(base, drop_at=2, drop_pairs=[_a_train_pair()], base=0)]
     cfg = dict(p=11, width=16, frac=0.5, steps=6, loss="margin", dtype="float32", betas=[0.9, 0.98])
-    meta = train_batch(cfg, reps, str(tmp_path / "gpu"), device=_accelerator(), log_every=2, verbose=False)
+    meta = train_batch(cfg, reps, str(tmp_path / "gpu"), device=_accelerator(), log_every=2, verbose=False,
+                       snapshot_steps=[0, 4])
     diffs = [c["max_abs_diff_before"] for c in meta["fork_check"]]
-    assert len(diffs) == 3
+    assert len(diffs) == 4
     if _accelerator() == "cuda":
-        assert diffs == [0.0, 0.0, 0.0]           # CUDA kernels here are deterministic
+        assert diffs == [0.0] * 4                 # CUDA kernels here are deterministic
     else:
         assert max(diffs) < 1e-6                  # MPS scatter-add is not deterministic: rounding-level drift
+
+
+def _a_train_pair(p=11, frac=0.5, mask_seed=0, k=0):
+    from grokpred.data import split_indices
+    tr, _ = split_indices(p, frac, mask_seed)
+    return [int(tr[k] // p), int(tr[k] % p)]
+
+
+def test_weighted_loss_with_one_zero_is_the_mean_over_the_rest():
+    from grokpred.losses import training_loss
+    g = torch.Generator().manual_seed(0)
+    logits = torch.randn(2, 7, 5, generator=g, dtype=torch.float64)
+    y = torch.randint(0, 5, (2, 7), generator=g)
+    w = torch.ones(2, 7, dtype=torch.float64)
+    w[1, 3] = 0
+    keep = [i for i in range(7) if i != 3]
+    for kind in ("ce", "margin"):
+        full = training_loss(kind, logits, y, w)
+        assert torch.allclose(full[0], training_loss(kind, logits[:1], y[:1])[0])
+        assert torch.allclose(full[1], training_loss(kind, logits[1:, keep], y[1:, keep])[0])
+
+
+def test_drop_fork_matches_base_until_the_drop_then_differs(tmp_path):
+    base = dict(init_seed=0, mask_seed=0, lr=1e-2, wd=1.0, eps=1e-8)
+    reps = [base, dict(base, drop_at=10, drop_pairs=[_a_train_pair()], base=0)]
+    meta, final = _fork_run(tmp_path, reps)
+    assert [c["max_abs_diff_before"] for c in meta["fork_check"]] == [0.0]
+    assert not torch.equal(final["W_in"][0], final["W_in"][1])
+
+
+def test_drop_of_a_pair_not_in_training_fails(tmp_path):
+    from grokpred.data import split_indices
+    _, te = split_indices(11, 0.5, 0)
+    test_pair = [int(te[0] // 11), int(te[0] % 11)]
+    base = dict(init_seed=0, mask_seed=0, lr=1e-2, wd=1.0, eps=1e-8)
+    with pytest.raises(AssertionError, match="not in replica"):
+        _fork_run(tmp_path, [base, dict(base, drop_at=0, drop_pairs=[test_pair], base=0)])
+
+
+def test_snapshots_hold_the_weights_at_those_steps(tmp_path):
+    cfg = dict(p=11, width=16, frac=0.5, steps=20, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    reps = [dict(init_seed=s, mask_seed=s, lr=1e-2, wd=1.0, eps=1e-8) for s in (0, 1)]
+    train_batch(cfg, reps, str(tmp_path / "long"), device="cpu", log_every=5, verbose=False, snapshot_steps=[0, 7, 20])
+    train_batch(dict(cfg, steps=7), reps, str(tmp_path / "short"), device="cpu", log_every=5, verbose=False)
+    snaps = torch.load(str(tmp_path / "long") + ".snaps.pt")
+    short = torch.load(str(tmp_path / "short") + ".final.pt")
+    final = torch.load(str(tmp_path / "long") + ".final.pt")
+    assert snaps["step"] == [0, 7, 20] and snaps["W_in"].shape == (3, 2, 22, 16)
+    assert torch.equal(snaps["W_in"][1], short["W_in"].half()) and torch.equal(snaps["W_out"][1], short["W_out"].half())
+    assert torch.equal(snaps["W_in"][2], final["W_in"].half())
+
+
+def test_snapshots_can_keep_only_some_replicas(tmp_path):
+    cfg = dict(p=11, width=16, frac=0.5, steps=6, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    reps = [dict(init_seed=s, mask_seed=0, lr=1e-2, wd=1.0, eps=1e-8) for s in (0, 1, 2)]
+    train_batch(cfg, reps, str(tmp_path / "x"), device="cpu", log_every=3, verbose=False,
+                snapshot_steps=[6], snapshot_replicas=[2])
+    snaps, final = torch.load(str(tmp_path / "x") + ".snaps.pt"), torch.load(str(tmp_path / "x") + ".final.pt")
+    assert snaps["W_in"].shape == (1, 1, 22, 16)
+    assert torch.equal(snaps["W_in"][0, 0], final["W_in"][2].half())
