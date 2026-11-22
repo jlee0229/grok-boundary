@@ -137,7 +137,10 @@ def main(run_dir, step2_dir=None):
         s2 = {(r["mask"], r["init"]): r["t95"] for r in load_step2(step2_dir)[0] if abs(r["frac"] - frac) < 1e-9}
         both = [(grid_t[k], s2[k]) for k in s2 if k in grid_t]
         if both:
-            md.append(f"- Step 3 grid vs step 2 (same cell): identical t95 in {sum(a == b for a, b in both)}/{len(both)}")
+            d = np.abs(np.log([a for a, _ in both]) - np.log([b for _, b in both]))
+            md.append(f"- Step 3 grid vs step 2 (same cell; step 2 ran on {load_step2(step2_dir)[1][0]['device']}): identical t95 in "
+                      f"{sum(a == b for a, b in both)}/{len(both)}; |Δ ln t95| median {np.median(d):.4f}, max {d.max():.4f}; "
+                      f"Spearman {spearman([a for a, _ in both], [b for _, b in both]):.2f}")
 
     # 2. forks
     fs = fork_stats(rows, var_between, T_half)

@@ -80,7 +80,7 @@ print("torch", torch.__version__, [torch.cuda.get_device_name(i) for i in range(
 if DEVICE == "cuda":
     assert n_gpus >= 1, "no GPU found"
     if n_gpus < 2:
-        print(f"WARNING: expected 2 GPUs, have {{n_gpus}}; the run will take about twice as long", flush=True)
+        print(f"note: {{n_gpus}} GPU(s); jobs share them", flush=True)
 
 slots = [(g, k) for g in range(n_gpus) for k in range(WORKERS_PER_GPU)]
 pending, active, failed, schedule = list(JOBS), {{}}, [], []
@@ -114,7 +114,7 @@ if failed:
 '''
 
 
-def build(experiment: str, steps: int, slug: str, frac=None):
+def build(experiment: str, steps: int, slug: str, frac=None, machine="NvidiaTeslaT4"):
     exp = EXPERIMENTS[experiment]
     jobs = exp["jobs"]
     if callable(jobs):
@@ -137,7 +137,7 @@ def build(experiment: str, steps: int, slug: str, frac=None):
     meta = {"id": f"{user}/{slug}", "title": slug.replace("-", " "), "code_file": "kernel.py",
             "language": "python", "kernel_type": "script", "is_private": True, "enable_gpu": True,
             "enable_tpu": False, "enable_internet": False, "dataset_sources": [], "kernel_sources": [],
-            "competition_sources": [], "model_sources": [], "machine_shape": "NvidiaTeslaT4"}
+            "competition_sources": [], "model_sources": [], "machine_shape": machine}
     (out_dir / "kernel-metadata.json").write_text(json.dumps(meta, indent=1))
     (out_dir / "source_sha256.json").write_text(json.dumps(sha, indent=1))
     return out_dir
@@ -149,9 +149,11 @@ if __name__ == "__main__":
     ap.add_argument("--steps", type=int, default=100_000)
     ap.add_argument("--slug", default=None, help="default: grok-boundary-<experiment>")
     ap.add_argument("--frac", type=float, default=None, help="train fraction, for experiments run at one fraction")
+    ap.add_argument("--machine", default="NvidiaTeslaT4", choices=["NvidiaTeslaT4", "NvidiaTeslaP100"],
+                    help="T4 = two T4 GPUs; P100 = one P100 (often a different queue)")
     ap.add_argument("--push", action="store_true")
     a = ap.parse_args()
-    d = build(a.experiment, a.steps, a.slug or f"grok-boundary-{a.experiment}", a.frac)
+    d = build(a.experiment, a.steps, a.slug or f"grok-boundary-{a.experiment}", a.frac, a.machine)
     print("wrote", d)
     if a.push:
         subprocess.run([KAGGLE, "kernels", "push", "-p", str(d)], check=True)
