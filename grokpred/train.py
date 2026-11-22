@@ -10,6 +10,20 @@ Logged every `log_every` steps, one value per replica:
   collapse_frac / collapse64_frac = share whose float32 / float64 softmax_y is exactly 1.0;
   L2 and L-infinity norms of each weight matrix.
 Logs are written to disk every `save_every` steps as well as at the end, so a crash keeps what ran.
+
+Optional per-replica perturbations ("forks"), keys in a replica's dict:
+  ulp_at, ulp_seed     after `ulp_at` optimizer steps, move one W_in entry up by one float step
+  noise_at, noise_seed, noise_sigma
+                       after `noise_at` steps, add Gaussian noise of relative size noise_sigma to every weight
+  swap_at, swap_seed[, swap_n]
+                       after `swap_at` steps, swap swap_n (default 1) training pairs with test pairs
+  base                 index of the unperturbed twin in the same batch (same mask, init, settings).
+                       Just before the perturbation, the largest difference between the two is
+                       recorded in meta["fork_check"]; it should be exactly 0.
+
+Optional early stop (`stop_rule`): a batch ends before the step budget once every replica has kept test
+accuracy >= threshold for `patience` steps. Only whole batches stop, so no replica's run is cut short
+before it has grokked and held it.
 """
 import json
 import os
@@ -19,7 +33,7 @@ import time
 import numpy as np
 import torch
 
-from .data import batched_split
+from .data import batched_split, swap_pair
 from .losses import DEGRADED_MARGIN, collapse_fraction, margins, per_example_ce, training_loss
 from .model import BatchedMLP
 from .optim import BatchedAdamW
@@ -41,6 +55,41 @@ def make_deterministic(device):
         torch.backends.cudnn.allow_tf32 = False
     # MPS lacks deterministic versions of some kernels; there we only warn.
     torch.use_deterministic_algorithms(True, warn_only=(device.type == "mps"))
+
+
+class GrokStopper:
+    """Tracks, per replica, the step since which test accuracy has stayed >= threshold (at every log).
+
+    update() returns True once all replicas have stayed above threshold for at least `patience` steps.
+    A replica that drops below threshold starts its count again."""
+
+    def __init__(self, n_replicas: int, threshold: float, patience: int):
+        self.threshold, self.patience = threshold, patience
+        self.since = np.full(n_replicas, -1)          # -1 = currently below threshold
+
+    def update(self, step: int, test_acc) -> bool:
+        above = np.asarray(test_acc) >= self.threshold
+        self.since = np.where(above, np.where(self.since < 0, step, self.since), -1)
+        return bool(above.all() and (step - self.since).min() >= self.patience)
+
+
+@torch.no_grad()
+def apply_events(step, model, D, replicas, fork_check):
+    for r, rep in enumerate(replicas):
+        ulp, swap, noise = rep.get("ulp_at") == step, rep.get("swap_at") == step, rep.get("noise_at") == step
+        if not (ulp or swap or noise):
+            continue
+        if "base" in rep:
+            b = rep["base"]
+            diff = max((model.W_in[r] - model.W_in[b]).abs().max().item(),
+                       (model.W_out[r] - model.W_out[b]).abs().max().item())
+            fork_check.append(dict(replica=r, base=b, step=step, max_abs_diff_before=diff))
+        if ulp:
+            model.nudge(r, rep["ulp_seed"])
+        if noise:
+            model.jitter(r, rep["noise_seed"], rep["noise_sigma"])
+        if swap:
+            swap_pair(D, r, rep["swap_seed"], rep.get("swap_n", 1))
 
 
 @torch.no_grad()
@@ -84,9 +133,10 @@ def _save(out_path, steps_logged, logs, meta, model=None):
 
 
 def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_every=100,
-                save_every=10_000, verbose=True):
+                save_every=10_000, verbose=True, stop_rule=None):
     """cfg: shared settings {p, width, frac, steps, loss, dtype, betas, init_scale}.
     replicas: list of dicts {init_seed, mask_seed, lr, wd, eps[, ulp_flip]}.
+    stop_rule: None, or {"threshold": 0.95, "patience": 5000} to end the batch early (see GrokStopper).
     Saves <out_path>.npz (logs, shape [n_logs, R]), <out_path>.json (cfg, replicas, environment) and
     <out_path>.final.pt (final weights)."""
     device = pick_device(device)
@@ -109,7 +159,9 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
         "torch": torch.__version__, "threads": torch.get_num_threads(),
         "tf32": bool(device.type == "cuda" and torch.backends.cuda.matmul.allow_tf32),
         "seconds": None, "nonfinite_loss_at_log_step": None, "complete": False,
+        "stop_rule": stop_rule, "stopped_early_at": None, "fork_check": [],
     }
+    stopper = GrokStopper(len(replicas), **stop_rule) if stop_rule else None
     logs, steps_logged = {}, []
     t0 = time.time()
     for step in range(cfg["steps"] + 1):
@@ -125,11 +177,15 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
                 te = row["test_acc"]
                 print(f"step {step:>7}  test_acc min/med/max {te.min():.3f}/{np.median(te):.3f}/{te.max():.3f}"
                       f"  collapse med {np.median(row['collapse_frac']):.3f}  {time.time() - t0:.0f}s", flush=True)
+            if stopper is not None and stopper.update(step, row["test_acc"]) and not is_last:
+                meta["stopped_early_at"] = step
+                break
             if step > 0 and step % save_every == 0 and not is_last:
                 meta["seconds"] = round(time.time() - t0, 1)
                 _save(out_path, steps_logged, logs, meta)
         if is_last:
             break
+        apply_events(step, model, D, replicas, meta["fork_check"])
         opt.zero_grad()
         loss = training_loss(cfg["loss"], model(D["a_tr"], D["b_tr"]), D["y_tr"])   # [R]
         loss.sum().backward()

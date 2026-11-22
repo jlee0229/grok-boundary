@@ -1,0 +1,22 @@
+step       0  test_acc min/med/max 0.008/0.011/0.013  collapse med 0.000  2s
+step    5000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  422s
+step   10000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  846s
+step   15000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  1269s
+step   20000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  1692s
+step   25000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  2115s
+step   30000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  2537s
+step   35000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  2960s
+step   40000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  3382s
+step   45000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  3807s
+step   50000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  4230s
+step   55000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  4653s
+step   60000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  5076s
+step   65000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  5498s
+step   70000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  5921s
+step   75000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  6343s
+step   80000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  6765s
+step   85000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  7187s
+step   90000  test_acc min/med/max 0.000/0.000/0.000  collapse med 0.000  7594s
+step   95000  test_acc min/med/max 0.000/0.000/0.001  collapse med 0.000  8016s
+step  100000  test_acc min/med/max 0.000/0.000/0.001  collapse med 0.000  8436s
+done: /kaggle/working/runs/boundary/f0.175  (8435.6 s on cuda Tesla T4, stopped early at None)

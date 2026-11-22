@@ -36,15 +36,29 @@ class BatchedMLP(nn.Module):
             lin_out = nn.Linear(width, p, bias=False)      # weight: [p, H]
             w_in.append(lin_in.weight.detach().T * init_scale)    # -> [2p, H]
             w_out.append(lin_out.weight.detach().T * init_scale)  # -> [H, p]
-        W_in = torch.stack(w_in).to(dtype)
+        self.W_in = nn.Parameter(torch.stack(w_in).to(dtype))
+        self.W_out = nn.Parameter(torch.stack(w_out).to(dtype))
         for r, flip_seed in enumerate(ulp_flips or []):
             if flip_seed is not None:
-                g = torch.Generator().manual_seed(flip_seed)
-                i = torch.randint(0, 2 * p, (1,), generator=g).item()
-                j = torch.randint(0, width, (1,), generator=g).item()
-                W_in[r, i, j] = torch.nextafter(W_in[r, i, j], torch.tensor(float("inf"), dtype=dtype))
-        self.W_in = nn.Parameter(W_in)
-        self.W_out = nn.Parameter(torch.stack(w_out).to(dtype))
+                self.nudge(r, flip_seed)
+
+    @torch.no_grad()
+    def nudge(self, r: int, seed: int):
+        """Move one entry of replica r's W_in, chosen by `seed`, up by one floating-point step."""
+        g = torch.Generator().manual_seed(seed)
+        i = torch.randint(0, 2 * self.p, (1,), generator=g).item()
+        j = torch.randint(0, self.width, (1,), generator=g).item()
+        w = self.W_in[r, i, j]
+        self.W_in[r, i, j] = torch.nextafter(w, torch.full_like(w, float("inf")))
+
+    @torch.no_grad()
+    def jitter(self, r: int, seed: int, sigma: float):
+        """Add Gaussian noise to every weight of replica r: std = sigma times the std of that matrix.
+        sigma ~ 1e-7 is rounding-sized; sigma = 1e-2 moves each weight by about 1% of a typical weight."""
+        g = torch.Generator().manual_seed(seed)
+        for W in (self.W_in, self.W_out):
+            noise = torch.randn(W.shape[1:], generator=g, dtype=torch.float64)
+            W[r] += (sigma * W[r].double().std() * noise).to(W.dtype).to(W.device)
 
     @property
     def n_replicas(self):

@@ -35,3 +35,14 @@ def batched_split(p: int, frac: float, mask_seeds, device="cpu"):
             cols[f"b_{name}"].append(b)
             cols[f"y_{name}"].append((a + b) % p)
     return {k: torch.stack(v).to(device) for k, v in cols.items()}
+
+
+def swap_pair(D: dict, r: int, seed: int, n: int = 1):
+    """In place: exchange n training pairs of replica r with n of its test pairs (all chosen by `seed`,
+    without repeats). The training set keeps its size and differs from the original by exactly n pairs."""
+    g = torch.Generator().manual_seed(seed)
+    j = torch.randperm(D["a_tr"].shape[1], generator=g)[:n].to(D["a_tr"].device)
+    k = torch.randperm(D["a_te"].shape[1], generator=g)[:n].to(D["a_te"].device)
+    for x in "aby":
+        tr, te = D[f"{x}_tr"][r, j].clone(), D[f"{x}_te"][r, k].clone()
+        D[f"{x}_tr"][r, j], D[f"{x}_te"][r, k] = te, tr

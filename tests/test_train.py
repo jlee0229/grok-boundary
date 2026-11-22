@@ -1,0 +1,105 @@
+"""Checks for the early-stop rule in grokpred/train.py."""
+import json
+
+import numpy as np
+import torch
+
+from grokpred.train import GrokStopper, train_batch
+
+torch.use_deterministic_algorithms(True)
+
+
+def test_stopper_waits_for_every_replica_and_restarts_after_a_drop():
+    s = GrokStopper(n_replicas=2, threshold=0.95, patience=300)
+    # replica 0 is above from step 100; replica 1 only from step 200
+    assert not s.update(0, [0.10, 0.10])
+    assert not s.update(100, [0.96, 0.10])
+    assert not s.update(200, [0.97, 0.99])
+    assert not s.update(400, [0.97, 0.99])       # replica 1 has held for 200 < 300 steps
+    assert s.update(500, [0.97, 0.99])           # both have held for >= 300 steps
+    # a drop below threshold restarts that replica's count
+    s = GrokStopper(n_replicas=1, threshold=0.95, patience=300)
+    for step, acc in [(0, 0.96), (100, 0.96), (200, 0.50), (300, 0.96), (500, 0.96)]:
+        assert not s.update(step, [acc])
+    assert s.update(600, [0.96])
+
+
+def test_train_batch_stops_early_and_records_it(tmp_path):
+    # threshold 0 is met from step 0, so with patience 200 and logs every 100 steps the batch must
+    # stop at step 200, save its logs, and say so in the metadata.
+    cfg = dict(p=11, width=16, frac=0.5, steps=1000, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    reps = [dict(init_seed=s, mask_seed=s, lr=1e-3, wd=1.0, eps=1e-8) for s in range(2)]
+    out = str(tmp_path / "run")
+    meta = train_batch(cfg, reps, out, device="cpu", log_every=100, verbose=False,
+                       stop_rule={"threshold": 0.0, "patience": 200})
+    assert meta["stopped_early_at"] == 200 and meta["complete"]
+    logs = np.load(out + ".npz")
+    assert list(logs["step"]) == [0, 100, 200]
+    assert json.load(open(out + ".json"))["stopped_early_at"] == 200
+
+
+def test_train_batch_without_rule_runs_the_full_budget(tmp_path):
+    cfg = dict(p=11, width=16, frac=0.5, steps=300, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    reps = [dict(init_seed=0, mask_seed=0, lr=1e-3, wd=1.0, eps=1e-8)]
+    meta = train_batch(cfg, reps, str(tmp_path / "run"), device="cpu", log_every=100, verbose=False)
+    assert meta["stopped_early_at"] is None
+    assert list(np.load(str(tmp_path / "run.npz"))["step"]) == [0, 100, 200, 300]
+
+
+def _fork_run(tmp_path, replicas, steps=30):
+    cfg = dict(p=11, width=16, frac=0.5, steps=steps, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    out = str(tmp_path / "fork")
+    meta = train_batch(cfg, replicas, out, device="cpu", log_every=10, verbose=False)
+    return meta, torch.load(out + ".final.pt")
+
+
+def test_forks_match_their_twin_until_the_perturbation(tmp_path):
+    base = dict(init_seed=3, mask_seed=4, lr=1e-2, wd=1.0, eps=1e-8)
+    reps = [base, dict(base, ulp_at=7, ulp_seed=11, base=0), dict(base, swap_at=12, swap_seed=5, base=0),
+            dict(base, base=0)]                                    # an unperturbed copy
+    meta, W = _fork_run(tmp_path, reps)
+    assert [c["max_abs_diff_before"] for c in meta["fork_check"]] == [0.0, 0.0]
+    assert [c["step"] for c in meta["fork_check"]] == [7, 12]
+    assert torch.equal(W["W_in"][0], W["W_in"][3])                 # copy without perturbation stays identical
+    assert not torch.equal(W["W_in"][0], W["W_in"][1])             # perturbed forks diverge
+    assert not torch.equal(W["W_in"][0], W["W_in"][2])
+
+
+def test_nudge_at_step_0_equals_ulp_flip_at_construction(tmp_path):
+    base = dict(init_seed=1, mask_seed=2, lr=1e-2, wd=1.0, eps=1e-8)
+    _, W = _fork_run(tmp_path, [dict(base, ulp_flip=99), dict(base, ulp_at=0, ulp_seed=99)])
+    assert torch.equal(W["W_in"][0], W["W_in"][1]) and torch.equal(W["W_out"][0], W["W_out"][1])
+
+
+def test_swap_pair_moves_exactly_one_pair():
+    from grokpred.data import batched_split, swap_pair
+    D = batched_split(11, 0.5, [0, 1])
+    before = {k: v.clone() for k, v in D.items()}
+    swap_pair(D, r=1, seed=3)
+    for k in D:                                                     # replica 0 untouched
+        assert torch.equal(D[k][0], before[k][0])
+    pairs = lambda a, b: set(zip(a.tolist(), b.tolist()))
+    tr0, tr1 = pairs(before["a_tr"][1], before["b_tr"][1]), pairs(D["a_tr"][1], D["b_tr"][1])
+    te0, te1 = pairs(before["a_te"][1], before["b_te"][1]), pairs(D["a_te"][1], D["b_te"][1])
+    assert len(tr1) == len(tr0) and len(tr0 - tr1) == 1 and len(tr1 - tr0) == 1
+    assert tr0 | te0 == tr1 | te1 and not (tr1 & te1)
+    assert torch.equal(D["y_tr"][1], (D["a_tr"][1] + D["b_tr"][1]) % 11)
+
+
+def test_swap_pair_moves_exactly_n_pairs():
+    from grokpred.data import batched_split, swap_pair
+    D = batched_split(11, 0.5, [0])
+    before = {k: v.clone() for k, v in D.items()}
+    swap_pair(D, r=0, seed=7, n=5)
+    tr0 = set(zip(before["a_tr"][0].tolist(), before["b_tr"][0].tolist()))
+    tr1 = set(zip(D["a_tr"][0].tolist(), D["b_tr"][0].tolist()))
+    assert len(tr1) == len(tr0) and len(tr0 - tr1) == 5
+
+
+def test_noise_fork_starts_identical_and_moves_by_about_sigma(tmp_path):
+    from grokpred.model import BatchedMLP
+    m = BatchedMLP(11, 64, [0, 0])
+    m.jitter(1, seed=3, sigma=1e-3)
+    assert torch.equal(m.W_out.new_tensor(0.0) + m.W_in[0], BatchedMLP(11, 64, [0]).W_in[0])
+    rel = (m.W_in[1] - m.W_in[0]).std() / m.W_in[0].std()
+    assert 0.8e-3 < rel.item() < 1.2e-3
