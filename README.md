@@ -12,9 +12,9 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 | 1. Numerics audit | Does float32 softmax collapse change whether/when the p=97 MLP groks, depending on weight decay and Adam eps? Which loss/dtype should later steps use? | done: use `margin32`, eps 1e-8 (see "Step 1 results") |
 | 2. Locate the boundary | Where is P(grok) ≈ 0.5 as a function of train fraction, and does it move with the step budget? | done: sharp boundary following a delay law, f_c ≈ 0.19 (see "Step 2 results") |
 | 3. Crossed variance decomposition | How much outcome variance comes from the split, the init, their interaction, and numerics (thread count, device, one-bit flips)? | done: spread is 95% deterministic, mostly mask-x-init, and very sensitive to single training pairs (see "Step 3 results") |
-| 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): done: per-neuron periodicity at step 500 already predicts t95 (R² 0.33), 0.59 by step 3,000; about 35% of the spread is a deterministic deviation that changes with any single training pair (see "Step 4 results") |
-| 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | not started |
-| 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | not started |
+| 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): done: per-neuron periodicity at step 500 already predicts t95 (R² 0.33), 0.59 by step 3,000; about 35% of the spread is a deterministic deviation that changes with any single training pair (see "Step 4 results"); follow-up: that deviation is set in the first few hundred steps, and early weights recover up to 29% of it (see "Step 4 follow-up") |
+| 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | p = 31–127 done, p = 61, 197, 401 running: the boundary falls like p^-0.37 at a 10k-step budget and p^-0.60 at 300k; the fitted critical fraction like p^-0.70, closest to p^-2/3 (see "Step 5 results so far") |
+| 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | done: not in this network. ReLU networks keep every frequency under AdamW and under SGD with L2, given about 4 neurons per frequency; a quadratic network under SGD with L2 keeps a minority (8–30 for p = 31–401) (see "Step 6") |
 
 ## Code
 
@@ -416,6 +416,135 @@ What this adds. The scrambled third of the spread is decided almost at once: a c
 after the first few hundred steps no longer reshuffles the run, and by step 3,000 early weights already carry
 about 30% of it. Neither the pair, nor the time, nor the init alone determines the effect; the prediction
 problem for that part is to read it off the early trajectory, which periodicity does only partly.
+
+## Step 5: how the boundary moves with p
+
+Step 2 measured the boundary at p = 97. The review found six proposed scalings of the critical fraction with
+p, from a constant to 1/p, and argued that they describe different thresholds: one for generalizing without
+delay (expected to fall like p^-1/3 to p^-1/2), one for generalizing eventually (p^-2/3 if the network needs
+every frequency, about 1/p if log p of them are enough), and budget-limited boundaries that drift from the
+first toward the second as the step budget grows. Step 5 repeats step 2's measurement at
+p = 31, 43, 61, 97, 127, 197 and 401 and reads the boundary off at several budgets (`scaling.py`; same model
+and training as step 2).
+
+- **Two width rules.** 512 hidden units at every p, and a width proportional to p (round(512·p/97): 164, 227,
+  322, 512, 670, 1040, 2117), which keeps about 10.7 neurons per frequency. At p = 97, a separate width sweep
+  (128, 256, 512, 1024, 2048).
+- **Pilots place the fractions** (`scaling_pilot.py`, `plan_scaling.py`). The candidate scalings put the
+  boundary at p = 401 anywhere between 0.05 and 0.19, and a fraction below it costs a full budget. So each
+  (p, width) first gets a ladder of fractions from 0.85 downward in steps of 12%, with 2 masks x 2 inits and
+  20,000 steps, stopping at the first fraction where fewer than half the runs grok. A delay law fitted to the
+  ladder then places 9–18 fractions for the sweep: five where grokking should take 2,500–16,000 steps, seven
+  at 0.88–1.23 times the pilot's critical fraction, and extra ones wherever neighbours are more than 12% apart.
+- **Runs per fraction**: masks crossed with inits as in step 2. 8 x 8 at p = 31–61, 4 x 4 at p = 97–197 (3 x 3
+  for width 2048 at p = 97 and for the wide p = 197 network), 2 x 2 at p = 401. Budget 300,000 steps up to
+  p = 127 and 150,000 above. A batch stops 2,000 steps after its last run has grokked.
+- **Three measures** (`analyze_scaling.py`).
+  The *boundary at budget T* is the fraction at which the median test accuracy at step T reaches 0.95,
+  interpolated between the two neighbouring fractions (4–12% apart). It needs no model and uses every run.
+  The *fitted critical fraction f_c* is where step 2's delay law, t95 = A (f − f_c)^(−γ), fitted to the fractions
+  where every run grokked, says grokking time diverges.
+  The *no-delay threshold f_imm(r)* is the fraction above which generalizing takes less than r times as long as
+  fitting (median t95 / median step at which training accuracy reached 0.99), read off the pilot ladders.
+
+These ran as Slurm jobs on L40S GPUs (`slurm/submit_scaling.py` prints the job commands; one L40S runs these
+batches about 6 times as fast as a Kaggle T4). Output: `runs/orcd_step5/`. The per-step logs (0.5 GB) are not in
+the repo; `runs/orcd_step5/scaling/runs.json` has one line per run and is what `analyze_scaling.py` reads here.
+
+### Step 5 results so far (2026-11-23)
+
+**What is in.** p = 31, 43, 97 and 127 at both widths and the width sweep at p = 97: 4,222 runs in 135 batches,
+32.7 GPU-hours. The p = 61, 197 and 401 sweeps were still running on the cluster when this was written. What
+had been downloaded of them is listed in `runs/orcd_step5/scaling/SUMMARY.md` marked "partial" and is not
+used in the fits below (a sweep's slowest fractions finish last, and without them f_c comes out too low).
+The pilots are complete for every size, so finding 2 covers p up to 401.
+
+Boundary at each step budget, and the fitted f_c (95% interval from a bootstrap over masks and inits):
+
+| p | width | 10k steps | 25k | 100k | 150k | 300k | fitted f_c | γ |
+|---|---|---|---|---|---|---|---|---|
+| 31 | 512 | 0.518 | 0.476 | 0.454 | 0.453 | 0.453 | 0.433 (0.424–0.442) | 1.35 |
+| 43 | 512 | 0.441 | 0.392 | 0.366 | 0.365 | 0.363 | 0.350 (0.340–0.356) | 1.29 |
+| 97 | 512 | 0.331 | 0.274 | 0.231 | 0.227 | 0.220 | 0.196 (0.192–0.202) | 1.73 |
+| 127 | 512 | 0.305 | 0.256 | 0.216 | 0.213 | 0.196 | 0.162 (0.153–0.169) | 1.94 |
+| 31 | 164 | 0.599 | 0.541 | 0.510 | 0.506 | 0.504 | 0.477 (0.460–0.488) | 1.40 |
+| 43 | 227 | 0.494 | 0.435 | 0.396 | 0.390 | 0.387 | 0.356 (0.349–0.363) | 1.60 |
+| 127 | 670 | 0.287 | 0.238 | 0.206 | 0.195 | 0.194 | 0.168 (0.164–0.172) | 1.70 |
+
+Slope of ln(boundary) against ln p over p = 31, 43, 97, 127, and the candidate scaling that fits best (each
+candidate gets its best constant; "rms" is its root-mean-square miss in ln f, so 0.03 is about 3%):
+
+| | 10k steps | 25k | 100k | 150k | 300k | fitted f_c |
+|---|---|---|---|---|---|---|
+| width 512: slope | −0.37 | −0.44 | −0.54 | −0.55 | −0.60 | −0.70 (−0.73 to −0.67) |
+| width 512: best candidate (rms) | p^-1/3 (0.03) | p^-1/2 (0.04) | p^-1/2 (0.04) | p^-1/2 (0.04) | p^-2/3 (0.04) | p^-2/3 (0.02), ln p / p (0.03) |
+| width ∝ p: slope | −0.51 | −0.58 | −0.65 | −0.67 | −0.68 | −0.74 (−0.77 to −0.71) |
+| width ∝ p: best candidate (rms) | p^-1/2 (0.01) | p^-1/2 (0.05) | p^-2/3 (0.03) | p^-2/3 (0.02) | p^-2/3 (0.03) | ln p / p (0.03), p^-2/3 (0.05) |
+
+1. **The boundary falls with p at every budget, and faster at longer budgets.** For the 512-unit network the
+   exponent goes from −0.37 at 10,000 steps to −0.60 at 300,000, and the fitted f_c falls faster again (−0.70).
+   This is the drift the review predicted for a budget-limited boundary. No single candidate fits every budget:
+   p^-1/3 fits the 10,000-step boundary, p^-1/2 the 25,000–150,000-step ones, p^-2/3 the 300,000-step one
+   and f_c. A constant (rms 0.21–0.43) and 1/p (0.15–0.36) fit none of them. Over p = 31–127, ln p / p and
+   p^-2/3 cannot be told apart; p = 197 and 401 are there to widen that range.
+2. **The no-delay threshold falls with p too, about like p^-1/2 for the 512-unit network.** With 85% of the
+   pairs, generalizing takes 6.6 times as long as fitting at p = 31, 4.8 at p = 43, 2.0 at p = 97, 1.3 at
+   p = 197 and 1.01 at p = 401: at large p most of the fraction range has no grokking delay at all. f_imm(3)
+   is 0.717, 0.619, 0.503, 0.466 and 0.363 at p = 97, 127, 197, 251 and 401 (slope −0.47; p^-1/2 fits with
+   rms 0.02). Below p = 97 even 85% of the pairs leaves a delay of more than 3. For the width ∝ p network
+   f_imm(3) falls more slowly (slope −0.26 over p = 61–401). Part of that is the measure: a wider network fits
+   sooner (at p = 97, training accuracy reaches 0.99 at step ~100 with 2,048 units, ~200–290 with 512), which
+   raises the ratio.
+3. **The fitted f_c is a rough lower end, not a measurement.** Just above the boundary test accuracy creeps
+   for hundreds of thousands of steps, and t95 grows faster than the law fitted to quicker fractions. At p = 97
+   (512 units) the law puts f_c at 0.196, yet at 300,000 steps the boundary was still at 0.220; runs at 0.210
+   stood at 0.69, 0.75 and 0.79 test accuracy after 200k, 250k and 300k steps, and runs at 0.187, below the
+   fitted f_c, at 0.020, 0.028 and 0.036. Refitting on the slower half of the fractions raises f_c at all four
+   p (by 2–8%, width 512). With 2,048 units the law predicted grokking at 108,000 steps for fraction 0.196; at 300,000
+   steps the median test accuracy there was 0.934 and flattening. No hard threshold showed up within these
+   budgets, so "f_c" below means "where a power law through the faster runs diverges".
+4. **Width: a wider network groks sooner, and on somewhat less data.** At p = 97:
+
+   | width | boundary at 10k | 25k | 100k | 300k | fitted f_c |
+   |---|---|---|---|---|---|
+   | 128 | 0.456 | 0.397 | below 0.350 | below 0.350 | not determined |
+   | 256 | 0.385 | 0.327 | 0.266 | 0.245 | 0.208 |
+   | 512 | 0.331 | 0.274 | 0.231 | 0.220 | 0.196 |
+   | 1024 | 0.295 | 0.245 | 0.221 | 0.207 | 0.188 |
+   | 2048 | 0.271 | 0.239 | 0.214 | 0.205 | 0.175 |
+
+   The gap between 128 and 2,048 units is 0.19 at 10,000 steps; between 256 and 2,048 it is 0.11 at 10,000
+   steps and 0.04 at 300,000, and beyond 1,024 units the 300,000-step boundary hardly moves (0.207, 0.205).
+   (The 128-unit sweep did not go low enough: all 16 runs grokked at its lowest fraction, 0.350.) The same holds
+   at other p: the narrower of the two networks needs more data at p = 31 (164 units: 0.504 against 0.453 at
+   300k) and p = 43 (227 units: 0.387 against 0.363), and at p = 127 the wider one needs about the same
+   (670 units: 0.194 against 0.196). So the steeper slopes of the width ∝ p rule in the table above come from
+   its small-p networks being narrow, not from anything at large p.
+5. **Small p blurs the boundary.** At p = 97 and 127 every fraction is all-or-none except, in some sweeps, the
+   one nearest the 300,000-step boundary. At p = 31 runs below the boundary level off at a test accuracy set by the fraction
+   (164 units: 0.63, 0.84 and 0.93 at fractions 0.437, 0.467 and 0.492, the last unchanged from 200k to 300k
+   steps), and at 0.492 15 of 64 runs crossed 0.95 while the rest stayed just under it. Run-to-run spread in
+   t95 is also larger at small p: where grokking takes about 14,000 steps, the sd of ln t95 is 0.086 at p = 31
+   against 0.038 at p = 97 (512 units).
+6. **How much depends on the 0.95 threshold.** Repeating everything with t50 (test accuracy 0.5) in place of
+   t95 leaves the short-budget slopes where they were (width 512: −0.36 and −0.44 at 10k and 25k) but changes
+   the slope of the fitted f_c from −0.70 to −0.58 (width 512) and from −0.74 to −0.67 (width ∝ p). That is a
+   consequence of finding 5: at small p partial generalization is common, so the two thresholds are further apart.
+   The exponent of f_c is therefore uncertain by about 0.1 from this choice alone, more than its bootstrap interval.
+7. **p = 97 agrees with step 2**, which used other fractions and a T4: the boundaries at 10k, 25k and 100k steps
+   (0.331, 0.274, 0.231) fall inside step 2's brackets (0.30–0.35, 0.25–0.30, 0.20–0.25) and near its law's
+   values (0.325, 0.270, 0.226). The fitted f_c is 0.196 (0.192–0.202) here against 0.188 (0.181–0.194) there;
+   this sweep includes slower fractions (t95 up to 93,000 against 42,000), which raises f_c as in finding 3.
+
+What this says so far about the plan's question, "which scaling does each measurement track?". A short-budget
+experiment sees an exponent between −1/3 and −1/2, like the no-delay threshold. A long-budget one sees −0.6
+to −0.7, which is consistent with p^-2/3, the review's eventual threshold for a network that needs every
+frequency; step 6 found that this ReLU network does use every frequency. A critical fraction that is constant
+in p, or one that falls like 1/p (the review's eventual threshold if log p frequencies were enough), fits none
+of the measurements. These statements rest on four values of p within a factor of 4, and the exponent of f_c
+moves by about 0.1 with the accuracy threshold. The p = 61, 197 and 401 sweeps extend the range to a factor
+of 13. At p = 401 the 512-unit network has 2.6 neurons per frequency and its logits use about half the
+frequencies (K_eff 87–109 of 200; step 6, part 3), so its boundary may separate from the wide network's there.
 
 ## Step 6: how many frequencies does the network use?
 

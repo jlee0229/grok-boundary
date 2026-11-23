@@ -38,6 +38,11 @@ between the two. The pilot ladders (scaling_pilot.py, 2 x 2 runs per fraction, f
 cover that end. f_imm(r) is the fraction at which median t95 / median t_fit = r, interpolated between
 ladder fractions (r = 1.5, 2, 3): above it, generalization lags fitting by less than that factor.
 
+Partial sweeps. With the pilot folder given, each sweep's fractions are compared with the ones planned
+from its pilot (plan_scaling.py; the lowest planned fraction is optional, large p skipped it). A sweep
+with planned fractions missing (jobs still running, or lost) is marked "partial" in the tables and left
+out of the scaling fits: its slow fractions are usually the missing ones, which biases f_c low.
+
 Across p (separately for the fixed-width and the proportional-width networks):
   slope      least-squares slope of ln f_c (and of ln f_50(T)) against ln p, with a bootstrap interval
   candidates each proposed scaling g(p) is given its best constant, f = c * g(p), and scored by the rms
@@ -55,6 +60,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from analyze_boundary import crossing
+from plan_scaling import plan
 
 RNG = np.random.default_rng(0)
 MIN_T = 2000
@@ -241,12 +247,21 @@ def fmt_t(x):
     return ">budget" if not np.isfinite(x) else f"{x:,.0f}"
 
 
-def tables(res, groups, md, with_runs):
-    """Delay-law table, optional per-fraction tables, and the scaling tables. Returns (rules, scaling fits)."""
+# the two ways width is chosen across p; g = (p, width)
+WIDTH_RULES = {"width 512 at every p": lambda g: g[1] == 512,
+               "width proportional to p (512 at p = 97)": lambda g: g[1] == round(512 * g[0] / 97)}
+
+
+def tables(res, groups, md, with_runs, partial=None):
+    """Delay-law table, optional per-fraction tables, and the scaling tables. Returns (rules, scaling fits).
+    partial: {(p, width): "n of m"} for sweeps with planned fractions missing; they are flagged and not used across p."""
+    partial = partial or {}
     md += ["| p | width | runs per fraction | fractions in fit | f_c (95% interval) | f_c, slow half | γ (95% interval) | ln A | rms of ln t | "
            "law's f_50 at 10k | 25k | 100k | 1M (extrapolated) | boundary at 10k | 25k | 100k | 150k | 300k |", "|---" * 18 + "|"]
     for (p, w), R in res.items():
         runs = "/".join(sorted({str(n) for n in R["n_runs"].values()}))
+        if (p, w) in partial:
+            runs += f" (partial: {partial[(p, w)]} fractions)"
         interp = " | ".join("–" if R["f50_interp"][T] is None else f"{R['f50_interp'][T]:.4f}" for T in INTERP_T)
         if "fc" not in R:
             md.append(f"| {p} | {w} | {runs} | {len(R['fit_fracs'])} (too few) | | | | | | | | | {interp} |")
@@ -270,8 +285,8 @@ def tables(res, groups, md, with_runs):
                           f" | {R['t_fit'][f]:,.0f} | {R['final_test'][f]:.3f} | {law} |")
             md.append("")
 
-    rules = {"width 512 at every p": [g for g in groups if g[1] == 512 and "fc" in res[g]],
-             "width proportional to p (512 at p = 97)": [g for g in groups if g[1] == round(512 * g[0] / 97) and "fc" in res[g]]}
+    usable = [g for g in groups if "fc" in res[g] and g not in partial]
+    rules = {rule: [g for g in usable if pick(g)] for rule, pick in WIDTH_RULES.items()}
     quantities = [("f_c", lambda R: R["fc"], 0)] + [(f"f_50 at {T:,}", (lambda R, T=T: R["f50"][T]), 3 + j) for j, T in enumerate(BUDGETS)]
     fits = {}
     for rule, gs in rules.items():
@@ -315,13 +330,25 @@ def main(run_dir, pilot_dir=None):
     res = {g: analyze_one([r for r in rows if (r["p"], r["width"]) == g]) for g in groups}
     res50 = {g: analyze_one([r for r in rows if (r["p"], r["width"]) == g], "t50") for g in groups}
 
+    partial = {}
+    if pilot_dir:
+        for js in sorted(pathlib.Path(pilot_dir).glob("*.pilot.json")):
+            P = plan(js)
+            g = (P["p"], P["width"])
+            if "error" in P or g not in res:
+                continue
+            have = {round(f, 4) for f in res[g]["fracs"]}
+            missing = [f for f in P["fracs"][1:] if f not in have]        # the lowest planned fraction is optional
+            if missing:
+                partial[g] = f"{len(have)} of {len(P['fracs'])}"
+
     md = ["# Step 5: the grokking boundary against p", "",
           f"{len(rows)} runs in {len({(r['p'], r['width'], r['frac']) for r in rows})} batches; devices: "
           f"{', '.join(sorted({r['device'] for r in rows}))}. Fit uses fractions where every run grokked and the "
           f"median t95 is at least {MIN_T:,} steps.", "", "## Delay law at each p", ""]
-    rules, fits = tables(res, groups, md, with_runs=True)
+    rules, fits = tables(res, groups, md, with_runs=True, partial=partial)
     md += ["## Threshold check: the same fits with t50 (test accuracy 0.5) in place of t95", ""]
-    _, fits50 = tables(res50, groups, md, with_runs=False)
+    _, fits50 = tables(res50, groups, md, with_runs=False, partial=partial)
 
     imm = {}
     if pilot_dir:
@@ -330,16 +357,17 @@ def main(run_dir, pilot_dir=None):
                "Fraction at which median t95 / median t_fit equals r (\">top\" = the ratio is already above r at the largest "
                "fraction run, shown in the last column with its ratio; \"–\" = never reaches r).", "",
                "| p | width | f_imm(1.5) | f_imm(2) | f_imm(3) | largest fraction run: t95 / t_fit |", "|---|---|---|---|---|---|"]
-        for g in groups:
+        imm_groups = sorted({(r["p"], r["width"]) for r in both})       # includes sizes that were only piloted
+        for g in imm_groups:
             th, top = delay_thresholds([r for r in both if (r["p"], r["width"]) == g])
             imm[g] = th
             show = lambda r: f"{th[r]:.3f}" if th[r] else (">top" if top and top[1] >= r else "–")
             md.append(f"| {g[0]} | {g[1]} | " + " | ".join(show(r) for r in DELAY_RATIOS) +
                       (f" | {top[0]:.2f}: {top[1]:.2f} |" if top else " | |"))
         md.append("")
-        for rule, gs in rules.items():
+        for rule, pick in WIDTH_RULES.items():
             for ratio in DELAY_RATIOS:
-                ok = [g for g in gs if imm.get(g, {}).get(ratio)]
+                ok = [g for g in imm_groups if pick(g) and imm[g].get(ratio)]
                 if len(ok) >= 3:
                     S = scaling_fit([g[0] for g in ok], [imm[g][ratio] for g in ok])
                     best = min(S["cand"], key=lambda n: S["cand"][n][1])
@@ -390,7 +418,7 @@ def main(run_dir, pilot_dir=None):
     if list(out.glob("p*_w*_f*.npz")):
         json.dump(rows, open(out / "runs.json", "w"))
     strip = lambda R: {k: ({str(kk): vv for kk, vv in v.items()} if isinstance(v, dict) else v) for k, v in R.items() if k != "boot"}
-    json.dump({"per_p": {f"p{p}_w{w}": strip(R) for (p, w), R in res.items()}, "scaling": fits,
+    json.dump({"per_p": {f"p{p}_w{w}": dict(strip(R), partial=partial.get((p, w))) for (p, w), R in res.items()}, "scaling": fits,
                "per_p_t50": {f"p{p}_w{w}": strip(R) for (p, w), R in res50.items()}, "scaling_t50": fits50},
               open(out / "fits.json", "w"), indent=1)
     print("\n".join(md))
