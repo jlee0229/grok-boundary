@@ -480,18 +480,19 @@ Effective number of frequencies K_eff at the end of training (range over the set
 | 127 (63) | | | | | 17.9–20.9 (10.4–10.5 at the largest weight decay tested) |
 | 197 (98) | | | | | 15.8–18.8 |
 | 251 (125), 50k steps | | | | | 26.1–27.3 (8.8–9.5 at the largest surviving weight decay) |
-| 401 (200), 30k steps | | | | | pending |
+| 401 (200), 30k steps | | | | | 25.3–30.0 at weight decay 3e-6, 14.7–20.7 at 1e-5 |
 
 1. **The activation decides it, not the optimizer.** The ReLU network uses every frequency under plain L2 just as
    under AdamW (K_eff within 4 of the maximum at every p, rising during training). The quadratic network under
-   plain L2 keeps a minority: 18–19 of 48 at p = 97, 16–19 of 98 at p = 197, 26–27 of 125 at p = 251.
+   plain L2 keeps a minority: 18–19 of 48 at p = 97, 16–19 of 98 at p = 197, 26–27 of 125 at p = 251, 15–30 of
+   200 at p = 401.
 2. **Under plain L2 the quadratic network also sheds neurons**: 20–56 of 512 stay alive (the rest have decayed to
    zero), 1.3–1.8 for each frequency that has one. The ReLU network under the same optimizer loses 25–270 neurons
    but no frequencies. In both, every surviving neuron sits at the L2 balance point (|input|²/|output|² = 1.00 for
    ReLU, 2.00 for quadratic); the ReLU network under AdamW at weight decay 1 sits at 1.2.
 3. **So the review's argument holds where it was derived, and "about log p" is not contradicted**: for the
-   quadratic network K_eff is between 8 and 21 from p = 31 to 197 and 26–27 at p = 251, while the number
-   available grows from 15 to 125. This does not pin the growth law: there is one seed per setting at p ≥ 127,
+   quadratic network K_eff is between 8 and 21 from p = 31 to 197, 26–27 at p = 251 and 15–30 at p = 401, while
+   the number available grows from 15 to 200. This does not pin the growth law: there is one seed per setting at p ≥ 127,
    K_eff is not monotone in p (about 10 at p = 61, 19 at p = 97), and it depends on the weight decay (at p = 127
    and 251 the largest surviving weight decay left about half as many frequencies). At p = 31 no SGD run of
    either activation reached 0.95 test accuracy at this train fraction (0.31–0.87).
@@ -501,7 +502,7 @@ Effective number of frequencies K_eff at the end of training (range over the set
 5. **Too much L2 kills a quadratic network outright**: above a threshold every weight decays to zero before
    learning starts, because its gradient shrinks faster than the decay as the weights shrink. The largest
    weight decay it survived fell with p: 1e-3 at p = 31, 3e-4 at p = 61, 1e-4 at p = 97 and 127, 3e-5 at
-   p = 197 and 251.
+   p = 197 and 251, 1e-5 at p = 401.
 
 ### Step 6 results, part 3: step 5's networks, against p and width (2026-11-23)
 

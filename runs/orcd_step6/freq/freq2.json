@@ -616,5 +616,29 @@
   "n_freq": 125,
   "grokked": 1,
   "n": 1
+ },
+ "p401|quad_sgd_p|lr3|wd3e-06": {
+  "k_eff": 25.272026480772443,
+  "n_freq": 200,
+  "grokked": 1,
+  "n": 1
+ },
+ "p401|quad_sgd_p|lr3|wd1e-05": {
+  "k_eff": 14.72259180753692,
+  "n_freq": 200,
+  "grokked": 1,
+  "n": 1
+ },
+ "p401|quad_sgd_p|lr10|wd3e-06": {
+  "k_eff": 30.003755501175497,
+  "n_freq": 200,
+  "grokked": 1,
+  "n": 1
+ },
+ "p401|quad_sgd_p|lr10|wd1e-05": {
+  "k_eff": 20.70882286559866,
+  "n_freq": 200,
+  "grokked": 1,
+  "n": 1
  }
 }
