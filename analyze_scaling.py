@@ -47,6 +47,9 @@ Across p (separately for the fixed-width and the proportional-width networks):
   slope      least-squares slope of ln f_c (and of ln f_50(T)) against ln p, with a bootstrap interval
   candidates each proposed scaling g(p) is given its best constant, f = c * g(p), and scored by the rms
              of ln(measured / fitted): constant, p^-1/3, p^-1/2, ln p / p, p^-2/3, 1/p.
+  one power law?  the slope between each pair of neighbouring p, and the slope and best candidate over the
+             lower (p <= SPLIT_P) and upper (p >= SPLIT_P) part of the range. A single power law would give
+             the same slope everywhere.
 """
 import json
 import pathlib
@@ -66,6 +69,7 @@ RNG = np.random.default_rng(0)
 MIN_T = 2000
 BUDGETS = [10_000, 25_000, 100_000, 1_000_000]
 N_BOOT = 300
+SPLIT_P = 97            # the p range is also fit in two parts, p <= SPLIT_P and p >= SPLIT_P
 CANDIDATES = {
     "constant": lambda p: np.ones_like(p, dtype=float),
     "p^-1/3": lambda p: p ** (-1 / 3),
@@ -319,6 +323,35 @@ def tables(res, groups, md, with_runs, partial=None):
             R = res[g]
             md.append(f"| {g[0]} | " + " | ".join(f"{get(R):.4f}" for _, get, _ in quantities) +
                       f" | {R['gamma']:.2f} | {R['fc'] * g[0] ** 0.5:.3f} | {R['fc'] * g[0] / np.log(g[0]):.3f} |")
+        md.append("")
+        # how far above f_c the boundary at each budget sits (in fraction units)
+        md += ["Boundary at budget T minus the fitted f_c (how much more of the data a T-step budget needs than the law's limit):", "",
+               "| p | " + " | ".join(f"{T:,}" for T in INTERP_T) + " |", "|---" * (len(INTERP_T) + 1) + "|"]
+        for g in gs:
+            R = res[g]
+            md.append(f"| {g[0]} | " + " | ".join("–" if R["f50_interp"][T] is None else f"{R['f50_interp'][T] - R['fc']:.3f}" for T in INTERP_T) + " |")
+        md.append("")
+        # one power law? slopes between neighbouring p, and fits to the lower and upper part of the range
+        rows = [("f_c", {g[0]: res[g]["fc"] for g in gs})]
+        rows += [(f"boundary at {T:,}", {g[0]: res[g]["f50_interp"][T] for g in gs if res[g]["f50_interp"][T] is not None})
+                 for T in INTERP_T]
+        md += [f"Slope of ln f against ln p between neighbouring p, and over p ≤ {SPLIT_P} and p ≥ {SPLIT_P} "
+               "(with the best candidate there and its rms; \"–\" = not measured at one of the two p, or fewer than 3 p):", "",
+               "| quantity | " + " | ".join(f"{a} → {b}" for a, b in zip(ps, ps[1:])) + f" | p ≤ {SPLIT_P} | p ≥ {SPLIT_P} |",
+               "|---" * (len(ps) + 2) + "|"]
+        for name, val in rows:
+            cells = [f"{np.log(val[b] / val[a]) / np.log(b / a):+.2f}" if a in val and b in val else "–" for a, b in zip(ps, ps[1:])]
+            for part in ([q for q in ps if q <= SPLIT_P and q in val], [q for q in ps if q >= SPLIT_P and q in val]):
+                if len(part) < 3:
+                    cells.append("–")
+                    continue
+                boots = np.array([res[g]["boot"][:, 0] for g in gs if g[0] in part]) if name == "f_c" else None
+                S = scaling_fit(part, [val[q] for q in part], boots)
+                best = min(S["cand"], key=lambda n: S["cand"][n][1])
+                fits[f"{rule} | {name} | p {part[0]}-{part[-1]}"] = S
+                ci = f", 95% interval {S['slope_ci'][0]:+.2f} to {S['slope_ci'][1]:+.2f}" if boots is not None else ""
+                cells.append(f"{S['slope']:+.2f} ({best}, {S['cand'][best][1]:.3f}{ci})")
+            md.append(f"| {name} | " + " | ".join(cells) + " |")
         md.append("")
     return rules, fits
 
