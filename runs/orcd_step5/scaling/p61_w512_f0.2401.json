@@ -1,0 +1,483 @@
+{
+ "cfg": {
+  "p": 61,
+  "width": 512,
+  "frac": 0.2401,
+  "steps": 300000,
+  "betas": [
+   0.9,
+   0.98
+  ],
+  "init_scale": 1.0,
+  "experiment": "scaling",
+  "loss": "margin",
+  "dtype": "float32",
+  "n_masks": 8,
+  "n_inits": 8
+ },
+ "replicas": [
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 6,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 6,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 6,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 6,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 6,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 6,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 6,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 6,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 7,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 7,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 7,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 7,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 4,
+   "mask_seed": 7,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 5,
+   "mask_seed": 7,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 6,
+   "mask_seed": 7,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 7,
+   "mask_seed": 7,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  }
+ ],
+ "device": "cuda",
+ "device_name": "NVIDIA L40S",
+ "torch": "2.15.0+cu132",
+ "threads": 8,
+ "tf32": false,
+ "seconds": 4956.0,
+ "nonfinite_loss_at_log_step": null,
+ "complete": true,
+ "stop_rule": {
+  "threshold": 0.95,
+  "patience": 2000
+ },
+ "stopped_early_at": null,
+ "fork_check": [],
+ "snapshot_replicas": null
+}

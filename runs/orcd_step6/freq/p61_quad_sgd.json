@@ -1,0 +1,258 @@
+{
+ "cfg": {
+  "p": 61,
+  "width": 512,
+  "frac": 0.5,
+  "steps": 100000,
+  "betas": [
+   0.9,
+   0.98
+  ],
+  "init_scale": 1.0,
+  "experiment": "freq",
+  "arm": "quad_sgd",
+  "activation": "quad",
+  "optimizer": "sgd",
+  "momentum": 0.9,
+  "loss": "margin",
+  "dtype": "float32"
+ },
+ "replicas": [
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 1.0,
+   "wd": 0.0001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 1.0,
+   "wd": 0.0001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 1.0,
+   "wd": 0.0003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 1.0,
+   "wd": 0.0003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 1.0,
+   "wd": 0.001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 1.0,
+   "wd": 0.001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 1.0,
+   "wd": 0.003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 1.0,
+   "wd": 0.003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 3.0,
+   "wd": 0.0001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 3.0,
+   "wd": 0.0001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 3.0,
+   "wd": 0.0003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 3.0,
+   "wd": 0.0003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 3.0,
+   "wd": 0.001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 3.0,
+   "wd": 0.001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 3.0,
+   "wd": 0.003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 3.0,
+   "wd": 0.003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 10.0,
+   "wd": 0.0001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 10.0,
+   "wd": 0.0001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 10.0,
+   "wd": 0.0003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 10.0,
+   "wd": 0.0003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 10.0,
+   "wd": 0.001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 10.0,
+   "wd": 0.001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 10.0,
+   "wd": 0.003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 10.0,
+   "wd": 0.003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 30.0,
+   "wd": 0.0001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 30.0,
+   "wd": 0.0001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 30.0,
+   "wd": 0.0003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 30.0,
+   "wd": 0.0003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 30.0,
+   "wd": 0.001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 30.0,
+   "wd": 0.001,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 30.0,
+   "wd": 0.003,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 30.0,
+   "wd": 0.003,
+   "eps": 1e-08
+  }
+ ],
+ "device": "cuda",
+ "device_name": "NVIDIA L40S",
+ "torch": "2.15.0+cu132",
+ "threads": 8,
+ "tf32": false,
+ "seconds": 462.7,
+ "nonfinite_loss_at_log_step": 100,
+ "complete": true,
+ "stop_rule": null,
+ "stopped_early_at": null,
+ "fork_check": [],
+ "snapshot_replicas": null
+}

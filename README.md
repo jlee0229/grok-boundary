@@ -461,8 +461,66 @@ So for this ReLU network under AdamW, the Θ(log p) prediction fails and the all
 One reason the prediction may not apply: it was derived for a quadratic activation, where a neuron's output
 grows like the cube of its weight scale and the L2 penalty like the square, so one large neuron is cheaper
 than several small ones. For a ReLU neuron both grow like the square, and that argument gives no
-preference. Part 2 (`freq.py`) separates activation from optimizer: ReLU and quadratic networks, each
-under AdamW and under SGD with an L2 penalty.
+preference. Part 2 separates activation from optimizer.
+
+### Step 6 results, part 2: activation and optimizer (2026-11-23)
+
+`freq.py`, `analyze_freq2.py`; full tables `runs/orcd_step6/freq/SUMMARY_freq2.md`. Width 512, train fraction
+0.5, 100,000 steps unless noted, weights also saved at 1k, 3k, 10k and 30k steps. Four arms: ReLU or quadratic
+activation (h = pre²), each trained with AdamW (lr 1e-3, weight decay 0.1–3, 4 seeds) and with momentum SGD
+plus an L2 penalty in the loss (a grid of learning rates 1–30 and weight decays 3e-6–3e-3). L40S GPUs.
+
+Effective number of frequencies K_eff at the end of training (range over the settings that trained):
+
+| p (frequencies) | ReLU, AdamW | ReLU, SGD + L2 | quadratic, AdamW wd 1–3 | quadratic, AdamW wd 0.1–0.3 | quadratic, SGD + L2 |
+|---|---|---|---|---|---|
+| 31 (15) | 14.9–15.0 | 14.9–15.0 | 14.9–15.0 | 14.3–14.9 | 8.8–13.2 |
+| 61 (30) | 29.3–29.9 | 28.3–30.0 | 29.4–29.9 | 14.9–15.8, still falling | 8.1–11.7 |
+| 97 (48) | 45.0–47.5 | 44.7–47.5 | 44.9–47.5 | 20.3–23.2, still falling | 18.5–19.3 |
+| 127 (63) | | | | | 17.9–20.9 (10.4–10.5 at the largest weight decay tested) |
+| 197 (98) | | | | | 15.8–18.8 |
+| 251 (125), 50k steps | | | | | 26.1–27.3 (8.8–9.5 at the largest surviving weight decay) |
+| 401 (200), 30k steps | | | | | pending |
+
+1. **The activation decides it, not the optimizer.** The ReLU network uses every frequency under plain L2 just as
+   under AdamW (K_eff within 4 of the maximum at every p, rising during training). The quadratic network under
+   plain L2 keeps a minority: 18–19 of 48 at p = 97, 16–19 of 98 at p = 197, 26–27 of 125 at p = 251.
+2. **Under plain L2 the quadratic network also sheds neurons**: 20–56 of 512 stay alive (the rest have decayed to
+   zero), 1.3–1.8 for each frequency that has one. The ReLU network under the same optimizer loses 25–270 neurons
+   but no frequencies. In both, every surviving neuron sits at the L2 balance point (|input|²/|output|² = 1.00 for
+   ReLU, 2.00 for quadratic); the ReLU network under AdamW at weight decay 1 sits at 1.2.
+3. **So the review's argument holds where it was derived, and "about log p" is not contradicted**: for the
+   quadratic network K_eff is between 8 and 21 from p = 31 to 197 and 26–27 at p = 251, while the number
+   available grows from 15 to 125. This does not pin the growth law: there is one seed per setting at p ≥ 127,
+   K_eff is not monotone in p (about 10 at p = 61, 19 at p = 97), and it depends on the weight decay (at p = 127
+   and 251 the largest surviving weight decay left about half as many frequencies). At p = 31 no SGD run of
+   either activation reached 0.95 test accuracy at this train fraction (0.31–0.87).
+4. **With AdamW the quadratic network can go either way.** At weight decay 1–3 it keeps all frequencies; at
+   0.1–0.3 it thins them out slowly (p = 97: 44 → 40 → 23 between 10k, 30k and 100k steps, with 418–446 dead
+   neurons) and had not settled by 100k steps.
+5. **Too much L2 kills a quadratic network outright**: above a threshold every weight decays to zero before
+   learning starts, because its gradient shrinks faster than the decay as the weights shrink. The largest
+   weight decay it survived fell with p: 1e-3 at p = 31, 3e-4 at p = 61, 1e-4 at p = 97 and 127, 3e-5 at
+   p = 197 and 251.
+
+### Step 6 results, part 3: step 5's networks, against p and width (2026-11-23)
+
+`analyze_freq_p.py` on the final weights of step 5's sweeps (ReLU, AdamW, weight decay 1; first 4 runs of each
+batch; `runs/orcd_step5/scaling/SUMMARY_freq_p.md`). For grokked batches:
+
+| p (frequencies) | width | neurons per frequency | K_eff | frequencies with a clean neuron | clean neurons per frequency (median) |
+|---|---|---|---|---|---|
+| 31 (15) | 512 | 34 | 15.0 | 15 | 27.5–29 |
+| 97 (48) | 2048 | 43 | 46.7–47.3 | 48 | 14–19 |
+| 97 (48) | 512 | 10.7 | 43.6–46.8 | 48 | 6–7 |
+| 127 (63) | 512 | 8.1 | 55.2–56.7 | 63 | 4–5 |
+| 97 (48) | 256 | 5.3 | 40.3–44.1 | 48 | 4 |
+| 97 (48) | 128 | 2.7 | 33.6–35.0 | 44 | 2–2.5 |
+| 401 (200) | 512 | 2.6 | 87–109 | 111–152 | 1 |
+
+6. **A ReLU network uses every frequency as long as it has about 4 or more neurons for each.** With 2.6–2.7
+   neurons per frequency (p = 401 at width 512, p = 97 at width 128) it covers only 55–92% of them, with one or
+   two neurons each. This is where step 5's fixed-width network departs from the wide one.
 
 ## Conventions
 

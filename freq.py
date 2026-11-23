@@ -39,10 +39,12 @@ ARMS = {
     "quad_adamw": dict(activation="quad", optimizer="adamw", grid=[(1e-3, wd) for wd in (0.1, 0.3, 1.0, 3.0)], seeds=4),
     "relu_sgd": dict(activation="relu", optimizer="sgd", grid=SGD_GRID, seeds=2),
     "quad_sgd": dict(activation="quad", optimizer="sgd", grid=SGD_GRID, seeds=2),
-    # for larger p: the settings that trained at p = 31 and 61, plus a smaller weight decay (the largest
-    # weight decay a quadratic network survives fell from 1e-3 at p = 31 to 3e-4 at p = 61)
-    "quad_sgd_p": dict(activation="quad", optimizer="sgd", seeds=2,
-                       grid=[(lr, wd) for lr in (3.0, 10.0) for wd in (3e-5, 1e-4, 3e-4)]),
+    # for larger p. The largest weight decay a quadratic network survives falls with p (1e-3 at p = 31, 3e-4
+    # at p = 61, 1e-4 at p = 97: above it every weight decays to zero before learning starts), so this grid
+    # reaches further down. One seed per setting; the two learning rates serve as replicates (at p <= 97
+    # the learning rate changed how fast a network got there, not how many frequencies it kept).
+    "quad_sgd_p": dict(activation="quad", optimizer="sgd", seeds=1,
+                       grid=[(lr, wd) for lr in (3.0, 10.0) for wd in (3e-6, 1e-5, 3e-5, 1e-4)]),
 }
 
 

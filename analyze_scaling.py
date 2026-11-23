@@ -19,10 +19,14 @@ Per (p, width):
   f_50(T)    the fraction at which grokking takes T steps, f_c + (A / T)^(1 / gamma): the boundary an
              experiment with a budget of T steps would report. Inside the range of measured t95 this is
              an interpolation; beyond it (T = 1,000,000) an extrapolation.
-  f_50(T), interpolated   the same boundary without the law: the fraction at which the median t95 equals
-             T, by log-log interpolation between the two neighbouring fractions that straddle it (the
-             median counts runs that did not grok as slower than any that did). Only for T = 10,000,
-             25,000 and 100,000, which lie inside the measured range.
+  boundary at T   the same boundary without the law, and the number to trust: the fraction at which the
+             median test accuracy at step T reaches 0.95, by linear interpolation between the two
+             neighbouring fractions on either side (so it lies inside the bracket they form, 4-12% wide).
+             It uses every run, grokked or not, and needs no functional form. Reported for T = 10,000,
+             25,000, 100,000, 150,000 and 300,000 where the step budget reaches that far. The law's f_c is
+             an extrapolation beyond the slowest run, and it comes out too low when the slowest fractions
+             are missing from the fit: near the boundary test accuracy creeps up for hundreds of
+             thousands of steps, and t95 grows faster than the power law fitted further away.
   check      at fractions where no run grokked, the law's predicted t95 should exceed the budget.
 
 Threshold check. At small p the test accuracy of runs below the boundary is not near zero (0.5-0.9 at
@@ -82,10 +86,14 @@ def load(run_dir):
         L = np.load(js.with_suffix(".npz"))
         cfg = meta["cfg"]
         observed_to = cfg["steps"] if meta.get("complete") else int(L["step"][-1])
+        # test accuracy at fixed steps. A batch that stopped early (every run grokked and held it) keeps its
+        # last value from then on; a batch whose budget ends before T has no value at T.
+        at = {T: (int(np.searchsorted(L["step"], T, side="right")) - 1) if observed_to >= T else None for T in ACC_T}
         for r, rep in enumerate(meta["replicas"]):
             rows.append(dict(p=cfg["p"], width=cfg["width"], frac=cfg["frac"], mask=rep["mask_seed"], init=rep["init_seed"],
                              t95=crossing(L["step"], L["test_acc"][:, r]), t50=crossing(L["step"], L["test_acc"][:, r], 0.5),
                              t_fit=crossing(L["step"], L["train_acc"][:, r], 0.99),
+                             acc_at={str(T): (None if i is None else float(L["test_acc"][i, r])) for T, i in at.items()},
                              final_test=float(L["test_acc"][-1, r]), observed_to=observed_to, budget=cfg["steps"],
                              seconds=meta["seconds"], device=meta["device_name"], complete=bool(meta.get("complete"))))
     return rows
@@ -112,22 +120,35 @@ def f50(fc, gamma, a, T):
     return fc + np.exp((a - np.log(T)) / gamma)
 
 
-INTERP_T = [10_000, 25_000, 100_000]
+ACC_T = [10_000, 25_000, 50_000, 100_000, 150_000, 300_000]      # steps at which test accuracy is tabulated
+INTERP_T = [10_000, 25_000, 100_000, 150_000, 300_000]            # budgets T for the model-free boundary
 
 
-def interp_f50(fracs, med, T):
-    """Fraction at which the median t95 equals T: log-log interpolation between neighbouring fractions.
-    None if T is not straddled by two fractions with a finite median."""
-    pts = [(f, med[f]) for f in fracs if np.isfinite(med[f])]          # fraction up, time down
-    for (f_lo, t_lo), (f_hi, t_hi) in zip(pts, pts[1:]):
-        if t_hi <= T <= t_lo and t_lo > t_hi:
-            w = (np.log(t_lo) - np.log(T)) / (np.log(t_lo) - np.log(t_hi))
-            return float(np.exp(np.log(f_lo) + w * (np.log(f_hi) - np.log(f_lo))))
-    return None
+def boundary_at(by_f, fracs, T, level):
+    """Fraction at which the median test accuracy at step T reaches `level`: the smallest fraction f_hi
+    such that it and every larger fraction are at or above the level, interpolated linearly toward its
+    lower neighbour. Returns (value, f_lo, f_hi), or None if the fractions do not bracket the level at T."""
+    med = {}
+    for f in fracs:
+        a = [r["acc_at"][str(T)] for r in by_f[f]]
+        if any(x is None for x in a):
+            return None                                   # this fraction was not run as far as T
+        med[f] = float(np.median(a))
+    hi = None
+    for f in reversed(fracs):
+        if med[f] >= level:
+            hi = f
+        else:
+            break
+    if hi is None or hi == fracs[0]:
+        return None
+    lo = fracs[fracs.index(hi) - 1]
+    return float(lo + (level - med[lo]) / (med[hi] - med[lo]) * (hi - lo)), lo, hi
 
 
 def analyze_one(rows, key="t95"):
-    """Everything for one (p, width). key: which crossing to use, "t95" or "t50"."""
+    """Everything for one (p, width). key: which crossing to use, "t95" (accuracy 0.95) or "t50" (0.5)."""
+    level = {"t95": 0.95, "t50": 0.5}[key]
     rows = [dict(r, t95=r[key]) for r in rows]
     fracs = sorted({r["frac"] for r in rows})
     by_f = {f: [r for r in rows if r["frac"] == f] for f in fracs}
@@ -139,7 +160,8 @@ def analyze_one(rows, key="t95"):
                t_fit={f: float(np.median([r["t_fit"] or np.nan for r in by_f[f]])) for f in fracs},
                final_test={f: float(np.median([r["final_test"] for r in by_f[f]])) for f in fracs},
                sd_ln_t95={f: float(np.std(np.log([r["t95"] for r in by_f[f]]))) for f in fit_fracs},
-               f50_interp={T: interp_f50(fracs, med, T) for T in INTERP_T},
+               f50_interp={T: (lambda b: None if b is None else b[0])(boundary_at(by_f, fracs, T, level)) for T in INTERP_T},
+               bracket={T: (lambda b: None if b is None else b[1:])(boundary_at(by_f, fracs, T, level)) for T in INTERP_T},
                budget=min(r["budget"] for r in rows), devices=sorted({r["device"] for r in rows}),
                gpu_hours=sum({(r["frac"]): r["seconds"] for r in rows}.values()) / 3600)
     if len(fit_fracs) < 3:
@@ -222,12 +244,12 @@ def fmt_t(x):
 def tables(res, groups, md, with_runs):
     """Delay-law table, optional per-fraction tables, and the scaling tables. Returns (rules, scaling fits)."""
     md += ["| p | width | runs per fraction | fractions in fit | f_c (95% interval) | f_c, slow half | γ (95% interval) | ln A | rms of ln t | "
-           "f_50 at 10k | f_50 at 25k | f_50 at 100k | f_50 at 1M (extrapolated) | interpolated: 10k | 25k | 100k |", "|---" * 16 + "|"]
+           "law's f_50 at 10k | 25k | 100k | 1M (extrapolated) | boundary at 10k | 25k | 100k | 150k | 300k |", "|---" * 18 + "|"]
     for (p, w), R in res.items():
         runs = "/".join(sorted({str(n) for n in R["n_runs"].values()}))
         interp = " | ".join("–" if R["f50_interp"][T] is None else f"{R['f50_interp'][T]:.4f}" for T in INTERP_T)
         if "fc" not in R:
-            md.append(f"| {p} | {w} | {runs} | {len(R['fit_fracs'])} (too few) | | | | | | | | | | {interp} |")
+            md.append(f"| {p} | {w} | {runs} | {len(R['fit_fracs'])} (too few) | | | | | | | | | {interp} |")
             continue
         md.append(f"| {p} | {w} | {runs} | {len(R['fit_fracs'])} | {R['fc']:.4f} ({R['fc_ci'][0]:.4f}–{R['fc_ci'][1]:.4f}) | "
                   + (f"{R['fc_slow']:.4f}" if "fc_slow" in R else "–") +
@@ -269,10 +291,10 @@ def tables(res, groups, md, with_runs):
             ok = [g for g in gs if res[g]["f50_interp"][T] is not None]
             if len(ok) >= 3:
                 S = scaling_fit([g[0] for g in ok], [res[g]["f50_interp"][T] for g in ok])
-                fits[f"{rule} | f_50 at {T:,} (interpolated)"] = S
+                fits[f"{rule} | boundary at {T:,}"] = S
                 best = min(S["cand"], key=lambda n: S["cand"][n][1])
                 note = "" if len(ok) == len(gs) else f", p = {', '.join(str(g[0]) for g in ok)} only"
-                md.append(f"| f_50 at {T:,}, interpolated{note} | {S['slope']:+.3f} | " +
+                md.append(f"| boundary at {T:,}{note} | {S['slope']:+.3f} | " +
                           " | ".join(f"{S['cand'][n][1]:.3f}" for n in CANDIDATES) + f" | {best} (c = {S['cand'][best][0]:.3g}) |")
         md += ["", "(rms = root-mean-square of ln(measured / c·g(p)) with the best constant c; 0.05 means the candidate "
                "misses by about 5% on average.)", "",
