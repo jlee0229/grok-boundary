@@ -15,6 +15,8 @@ driver separates them. Four arms, each one batch of runs with its own hyperparam
   quad_adamw   h = pre^2, AdamW lr 1e-3, weight decay 0.1 / 0.3 / 1 / 3             (4 seeds each)
   relu_sgd     ReLU, SGD with momentum 0.9 and an L2 penalty: lr x weight-decay grid (2 seeds each)
   quad_sgd     h = pre^2, the same SGD grid
+  quad_sgd_p   h = pre^2, a 2 x 3 corner of that grid, for p up to 401: the prediction is about how the
+               number of frequencies grows with p (like log p, against (p - 1) / 2 for "all of them")
 
 No early stop: every run trains for the full budget, and weights are also saved part-way, so the
 frequency count can be followed over training time. analyze_freq2.py then measures each network the way
@@ -37,6 +39,10 @@ ARMS = {
     "quad_adamw": dict(activation="quad", optimizer="adamw", grid=[(1e-3, wd) for wd in (0.1, 0.3, 1.0, 3.0)], seeds=4),
     "relu_sgd": dict(activation="relu", optimizer="sgd", grid=SGD_GRID, seeds=2),
     "quad_sgd": dict(activation="quad", optimizer="sgd", grid=SGD_GRID, seeds=2),
+    # for larger p: the settings that trained at p = 31 and 61, plus a smaller weight decay (the largest
+    # weight decay a quadratic network survives fell from 1e-3 at p = 31 to 3e-4 at p = 61)
+    "quad_sgd_p": dict(activation="quad", optimizer="sgd", seeds=2,
+                       grid=[(lr, wd) for lr in (3.0, 10.0) for wd in (3e-5, 1e-4, 3e-4)]),
 }
 
 

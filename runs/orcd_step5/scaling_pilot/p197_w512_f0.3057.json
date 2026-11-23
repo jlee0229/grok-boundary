@@ -1,0 +1,63 @@
+{
+ "cfg": {
+  "p": 197,
+  "width": 512,
+  "frac": 0.3057,
+  "steps": 20000,
+  "betas": [
+   0.9,
+   0.98
+  ],
+  "init_scale": 1.0,
+  "experiment": "scaling_pilot",
+  "loss": "margin",
+  "dtype": "float32",
+  "n_masks": 2,
+  "n_inits": 2
+ },
+ "replicas": [
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08
+  }
+ ],
+ "device": "cuda",
+ "device_name": "NVIDIA L40S",
+ "torch": "2.15.0+cu132",
+ "threads": 8,
+ "tf32": false,
+ "seconds": 30.0,
+ "nonfinite_loss_at_log_step": null,
+ "complete": true,
+ "stop_rule": {
+  "threshold": 0.95,
+  "patience": 300
+ },
+ "stopped_early_at": 7300,
+ "fork_check": [],
+ "snapshot_replicas": null
+}

@@ -196,6 +196,17 @@ def main(out_dir="runs/step6"):
                      [("K_eff", "k_eff"), ("K_clean", "k_clean"), ("clean neurons", "n_clean"), ("diag share", "diag_share"),
                       ("balance", "balance"), ("L2 norm", "l2")])]
 
+    # the extremes, not just the medians: over every grokked run loaded above
+    every = A + B + [r for f in (0.25, 0.3, 0.35) for r in load_runs(step2 / f"f{f:.3f}")] + Gall \
+        + load_runs(step3 / "hyper0") + load_runs(step3 / "hyper1")
+    grokked = [r for r in every if r["t95"] is not None]
+    md += ["", "## Extremes over all grokked runs", "",
+           f"{len(grokked)} grokked runs (of {len(every)} loaded for the tables above; some appear in two tables). "
+           f"Smallest K_10: {min(r['k_10'] for r in grokked)} of 48; smallest K_eff: {min(r['k_eff'] for r in grokked):.1f}; "
+           f"smallest K_clean: {min(r['k_clean'] for r in grokked)}; smallest α min/max: "
+           f"{min(r['alpha_min_over_max'] for r in grokked):.3f}; smallest diag share: {min(r['diag_share'] for r in grokked):.3f}; "
+           f"phase relation between {min(r['phase'] for r in grokked):.4f} and {max(r['phase'] for r in grokked):.4f}."]
+
     (out / "SUMMARY_freq.md").write_text("\n".join(md) + "\n")
     np.savez_compressed(out / "alpha_audit.npz", alpha=np.stack([r["alpha"] for r in A]),
                         wd=[r["wd"] for r in A], eps=[r["eps"] for r in A], seed=[r["mask"] for r in A])

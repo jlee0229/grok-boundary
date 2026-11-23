@@ -30,8 +30,16 @@ across runs (R^2 0.59 at step 3,000). Two things were left open:
                      If a removal's effect on t95 shrinks to the nudge's by some step, the scrambled part
                      is settled by then and only the smooth part of the training set still acts.
 
+On another GPU type a replay would not reproduce step 4's runs (rounding differs, and training is
+chaotic at that level), so there the same two questions are asked of fresh runs:
+  full   (4 blocks)  the pair-removal batches of step 4 again, trained until every copy has grokked, with
+                     every copy's weights saved at steps 0-3,000: weights and t95 come from the same runs.
+  late --zero        also includes k = 0 (the same 16 removals and 3 nudges at step 0).
+
 Usage:
   python step4b.py --frac 0.3 --part replay --block 0 --steps 3000
+  python step4b.py --frac 0.3 --part full --block 0
+  python step4b.py --frac 0.3 --part late --block 0 --zero
   python step4b.py --frac 0.3 --part late --block 0 [--steps 100000]
   python step4b.py --frac 0.3 --part late --block 0 --smoke
 """
@@ -41,7 +49,7 @@ from grokpred.train import train_batch
 from step4 import P, SNAPSHOT_STEPS, pair_choices, pair_replicas
 from variance import EPS, LR, STOP_RULE, WD, fork_cells
 
-BLOCKS = {"replay": 4, "late": 4}
+BLOCKS = {"replay": 4, "full": 4, "late": 4}
 LATE_STEPS = [100, 300, 1000, 3000, 10_000]
 N_LATE_PAIRS, N_LATE_ULP = 16, 3
 
@@ -70,20 +78,24 @@ def main():
     ap.add_argument("--device", default="auto", help="auto = cuda if available, else cpu")
     ap.add_argument("--out", default="runs/step4b")
     ap.add_argument("--log_every", type=int, default=100)
+    ap.add_argument("--zero", action="store_true", help="late: also remove / nudge at step 0 (when step 4's runs "
+                    "cannot serve as k = 0, i.e. on another GPU type)")
     ap.add_argument("--smoke", action="store_true", help="tiny version of each part, for plumbing checks")
     a = ap.parse_args()
     assert 0 <= a.block < BLOCKS[a.part], f"{a.part} has blocks 0-{BLOCKS[a.part] - 1}"
     if a.smoke:
         a.steps = min(a.steps, 600)             # keep CPU dry runs short
 
-    if a.part == "replay":
-        # The same replicas, in the same order, as step 4's pair-removal block: the replay must match it.
+    if a.part in ("replay", "full"):
+        # The same replicas, in the same order, as step 4's pair-removal block. A replay must match it
+        # exactly and stops at --steps; "full" trains on until every copy has grokked.
         reps = pair_replicas(a.block, a.frac, *((1, 4, 2, 1) if a.smoke else ()))
-        snaps, stop, keep = [s for s in SNAPSHOT_STEPS if s <= a.steps], None, None
+        snaps, stop, keep = [s for s in SNAPSHOT_STEPS if s <= a.steps], (STOP_RULE if a.part == "full" else None), None
         if a.smoke:
             snaps = [0, a.steps // 2, a.steps]
     else:
-        reps = late_replicas(a.block, a.frac, *(([100, 300], 2, 1) if a.smoke else ()))
+        late_steps = ([0] if a.zero else []) + ([100, 300] if a.smoke else LATE_STEPS)
+        reps = late_replicas(a.block, a.frac, late_steps, *((2, 1) if a.smoke else ()))
         snaps, stop, keep = [], STOP_RULE, None
     cfg = dict(p=P, width=512, frac=a.frac, steps=a.steps, betas=[0.9, 0.98], init_scale=1.0,
                experiment="step4b", part=a.part, block=a.block, loss="margin", dtype="float32")

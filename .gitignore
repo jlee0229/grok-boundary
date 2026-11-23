@@ -7,3 +7,5 @@ __pycache__/
 kaggle/
 .DS_Store
 *.snaps.pt
+# step 5: per-step logs of the p sweep (~0.5 GB); runs.json there has the per-run numbers
+runs/orcd_step5/scaling/p*_w*_f*.npz

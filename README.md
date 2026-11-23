@@ -20,8 +20,9 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 
 - `grokpred/data.py`: train/test splits ("masks"), same convention as `grok.py`, the single-model script this project started from (not in this repo).
 - `grokpred/model.py`: `BatchedMLP`, R independent copies of grok.py's MLP (one hidden ReLU layer, no biases)
-  stored as stacked tensors and trained in one pass.
-- `grokpred/optim.py`: `BatchedAdamW`, AdamW with a separate lr / weight decay / eps per replica.
+  stored as stacked tensors and trained in one pass. An optional quadratic activation (h = pre²) is used in step 6 only.
+- `grokpred/optim.py`: `BatchedAdamW`, AdamW with a separate lr / weight decay / eps per replica; `BatchedSGD`,
+  momentum SGD with an L2 penalty (step 6 only).
 - `grokpred/losses.py`: cross-entropy three ways (`ce32`, `ce64`, `margin32`) and the softmax-collapse diagnostics.
 - `grokpred/train.py`: full-batch training loop with logging (accuracy, loss, margins, collapse share, L2 and L∞ norms),
   an optional early stop once every replica has grokked and held it, optional mid-run perturbations for fork
@@ -33,8 +34,20 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   `analyze_drift.py`: follow-up on step 3's forks (does early drift explain how far t95 moves?).
 - `step4.py`: step 4 (early-training replays with weight snapshots; single- and double-pair removals).
   `analyze_early.py` and `analyze_pairs.py`: step 4 summaries.
+- `step4b.py`: step 4 follow-up (replays of the pair-removal batches with every copy's early weights; pairs
+  removed at later steps). `analyze_step4b.py`: its summary.
+- `scaling.py`: step 5, the step-2 sweep at any p and width. `scaling_pilot.py` walks down a ladder of
+  fractions with 2 x 2 runs to find where grokking takes 1,000-20,000 steps; `plan_scaling.py` turns that
+  into the fractions of the full sweep; `scaling_sweep.py` runs several fractions inside one GPU job;
+  `analyze_scaling.py`: step 5 summary. `bench.py` times a training step for a list of sizes.
+- `analyze_freq.py`: step 6, how many frequencies a trained network uses (from saved final weights).
+  `freq.py`: ReLU against quadratic activation, AdamW against SGD with an L2 penalty; `analyze_freq2.py`:
+  its summary. `analyze_freq_p.py`: the same measures on step 5's networks, against p and width.
 - `kaggle_launch.py`: packs one experiment's code into a private Kaggle notebook (T4 x2, internet off) with a
   small job scheduler, and pushes it (`KAGGLE_USERNAME=<you> python kaggle_launch.py --experiment boundary --push`).
+- `slurm/job.sh`: one GPU job on a Slurm cluster (`sbatch ... slurm/job.sh scaling.py --p 197 --frac 0.15`);
+  `slurm/submit_scaling.py` prints the sbatch commands for step 5's sweep from the pilot results. Steps 5 and 6
+  ran this way (L40S GPUs), because p = 401 costs about 60 times p = 97 per step.
 - `tests/test_train.py`: the early stop and the fork perturbations (forks stay bit-identical to their twin until perturbed).
 - `tests/test_equivalence.py`: the batched code against grok.py. `python -m pytest -q tests`; the three
   comparisons with grok.py run only when `$GROK_PY` points to that script, and are skipped otherwise.
@@ -49,6 +62,14 @@ Checks done (2026-11-21):
   are not, unless device, thread count and kernel order are fixed.
 - 4-replica validation on CPU, p=97, 8000 steps (`runs/validate/`): wd=1, eps=1e-8 groks at step 4,400
   (grok.py's runs of the same setting: ~5,000).
+
+Checks added 2026-11-23:
+- GPU type: an L40S with PyTorch 2.15 gave the same logs, to the last bit, as a T4 with PyTorch 2.11 for all 101
+  runs of a step-4 batch over 21,200 steps. So the reproducibility of steps 2–4 is not tied to the T4.
+- CPU: there a run's trajectory can depend on its position in the batch. Of 7 identical copies trained
+  together on this Mac the last one drifts from the others within 40 steps, while 8 copies stay identical
+  (most likely the tail of a vectorized loop taking a different code path). On the GPUs every fork check and
+  the end-of-batch twin of the step-4 follow-up found no such effect.
 
 ## Step 1: numerics audit
 
@@ -335,6 +356,113 @@ a fixed fraction; the rest behaves like a deterministic hash of (training set, i
 periodicity at step 3,000 already reaches R² 0.59. Open questions: can early training also see the
 "hash" part (snapshots of every removal copy would tell), and how late does removing a pair still change
 t95?
+
+### Step 4 follow-up: the two open questions (2026-11-23)
+
+`step4b.py`, `analyze_step4b.py`; full output `runs/orcd_step4b/SUMMARY.md`. Same four (mask, init) cells as
+step 4 (b), on an L40S (about an hour). The L40S reproduced step 4's T4 runs exactly (see the check below), so
+these are step 4's runs continued, not new draws.
+
+**How late does removing a pair still change t95?** In each cell, 16 of step 4's pairs were left out of the loss
+from step k onward (until then the copy is the base run, bit for bit), next to 3 copies that got a
+one-float-step nudge at step k. d = ln t95(copy) − ln t95(base):
+
+| change made at step k | 0 | 100 | 300 | 1,000 | 3,000 | 10,000 |
+|---|---|---|---|---|---|---|
+| pair removed: sd of d within cell (64 removals) | 0.032 | 0.016 | 0.011 | 0.008 | 0.004 | 0.0015 |
+| as a share of the between-run variance | 39% | 10% | 5% | 2% | 1% | 0% |
+| one-float-step nudge: rms d (12 nudges) | 0.020 | 0.012 | 0.009 | 0.008 | 0.003 | 0.0016 |
+| removal sd / nudge rms | 1.6 | 1.3 | 1.3 | 1.0 | 1.3 | 0.9 |
+
+1. **The training set's grip on the "scrambled" part is over within a few hundred steps.** Removing a pair at
+   step 100 (0.7% of the way to grokking) moves t95 half as far as removing it at step 0; at step 1,000, a
+   quarter as far; at step 10,000, a twentieth.
+2. **After the first steps a removed pair is just one more rounding-sized disturbance.** From step 100 on, a
+   removal moves t95 about as far as moving one weight by one float step at that moment (ratio 0.9–1.3; with
+   12 nudges per step the nudge size is known to about ±20%). Only at step 0 is a removal clearly larger (1.6
+   here, 2.0 in step 4 with more copies), and step 4 showed that this extra part repeats when the removal is
+   repeated. So what the run responds to later is not which pair is missing, but that something changed, and
+   that response fades as training proceeds (step 3 saw the same fade for nudges alone).
+3. **A pair's effect at one time says nothing about its effect at another**: over the 64 (cell, pair)
+   combinations, the correlation between d at step k and at step k' is within chance for 14 of the 15 pairs of
+   times (largest +0.31, where ±0.25 is the 5% level). Together with step 4 (unrelated across inits,
+   non-additive), a pair has no effect of its own.
+
+**Can early training see the scrambled part?** Every copy's weights at steps 500–3,000 (404 copies: the base
+run plus one- and two-pair removals and nudges, per cell). The step-4 predictor (ridge regression on
+per-neuron Fourier concentration, fit on the 256 grid runs) was applied to the copies; R² of ln t95, with both
+sides centered within each cell so that only differences between one-pair neighbours count:
+
+| snapshot step | 500 | 1,000 | 2,000 | 3,000 |
+|---|---|---|---|---|
+| across unrelated runs (step 4, out of fold) | 0.33 | 0.37 | 0.51 | 0.59 |
+| between one-pair neighbours, same model | 0.08 | 0.18 | 0.22 | 0.29 |
+| between one-pair neighbours, model refit on such differences (one cell held out) | 0.05 | 0.15 | 0.20 | 0.26 |
+
+4. **Yes, but about half as well.** By step 3,000 neuron periodicity explains 29% of the differences between
+   one-pair neighbours (Spearman 0.53), against 59% of the differences between unrelated runs (0.76). If the
+   between-run variance is split as in step 4 (64% shared by neighbours, 36% scrambled), that is about three
+   quarters of the shared part and under a third of the scrambled part. Refitting the model on
+   neighbour differences does no better, so this is not a matter of using the wrong combination of features.
+5. **Logged metrics see none of it** (test loss, test accuracy, median margin, weight norms: R² between −0.01
+   and 0.02 between neighbours, against 0.06–0.31 across runs).
+6. **Checks.** All 456 forks were identical to their base run until their step k. An unperturbed twin placed
+   last in each batch followed the base exactly (every logged quantity that depends only on the weights is
+   identical at every step). The base runs and all 64 removals at step 0 gave the same t95 as step 4 did on a
+   T4 with an older PyTorch (2.11 against 2.15): with deterministic kernels, these runs are reproducible
+   across the two GPU types, not only within one.
+
+What this adds. The scrambled third of the spread is decided almost at once: a change to the training set
+after the first few hundred steps no longer reshuffles the run, and by step 3,000 early weights already carry
+about 30% of it. Neither the pair, nor the time, nor the init alone determines the effect; the prediction
+problem for that part is to read it off the early trajectory, which periodicity does only partly.
+
+## Step 6: how many frequencies does the network use?
+
+The ideal logits are a sum over frequencies, z(a, b, c) = Σ_k α_k cos(2πk(a + b − c)/p). With all α_k equal
+this is a spike at c = a + b; a correct classifier with margin of order 1 needs only about log p of them.
+The review's corrected weight-decay cost predicted that plain L2 weight decay keeps few frequencies,
+K = Θ(log p); the max-margin result for this architecture (Morwani et al.) spreads evenly over all
+(p − 1)/2. `analyze_freq.py` measures, for a trained network: the share of logit variance carried by
+those diagonal terms ("diag share"), K_eff = (Σα)²/Σα² (48 at p = 97 if all frequencies are equally
+strong, 1 if a single one), how many neurons are "clean" (the same top frequency, holding at least half the
+power, in their a-, b- and output weights), and each neuron's balance |input weights|²/|output weights|²
+(exactly 1 at a stationary point of loss + L2 penalty for a ReLU neuron). Hand-built Fourier networks give
+the expected values (K_eff = the number of frequencies built in, phase relation exact).
+
+### Step 6 results, part 1: the networks steps 1–3 already trained (2026-11-23)
+
+No new training: final weights of 870 runs at p = 97, width 512, AdamW. Full tables:
+`runs/step6/SUMMARY_freq.md`.
+
+| setting (train fraction 0.40, 4 seeds) | trained to | K_eff of 48 | weakest / strongest α | clean neurons of 512 | balance |
+|---|---|---|---|---|---|
+| wd 1, just after grokking | 9,900 | 45.7 | 0.34 | 368 | 1.21 |
+| wd 1, the same four runs later | 100,000 | 47.4 | 0.56 | 510 | 1.19 |
+| wd 0.1 | 100,000 | 44.4 | 0.29 | 354 (12 dead) | 1.02 |
+| wd 0 (not grokked) | 100,000 | – | – | 22 | 1.56 |
+
+1. **Every grokked network uses all 48 frequencies**, nearly evenly: all 48 amplitudes are above 10% of the
+   largest in every grokked run, and K_eff is 44–47.
+2. **More training makes the use more even, not sparser.** The same four runs measured at step 9,900 and at
+   step 100,000: K_eff 45.7 → 47.4, the weakest frequency rises from 34% to 56% of the strongest, clean neurons
+   go from 368 to 510 of 512, and each frequency ends with 7–11 neurons. The weight norm falls only 3% meanwhile.
+   So these networks are not on their way to a few-frequency endpoint that the runs were too short to reach.
+3. **More weight decay also makes it more even**: weakest/strongest α is 0.29 at wd 0.1 and 0.56 at wd 1
+   (fraction 0.40, 100k steps); 0.22, 0.32, 0.38 at wd 0.5, 1, 2 (fraction 0.30, just after grokking).
+4. **With AdamW the endpoint is not an L2 stationary point at large weight decay.** Balance is 1.02 at wd 0.1 but
+   1.2 at wd 1 and 1.44 at wd 2: input weights stay heavier than output weights, and that ratio is stable from
+   step 9,900 to 100,000.
+5. **Fourier neurons appear below the boundary too.** Runs that never grokked have none at fraction 0.10
+   (pure memorization), a median of 15 at 0.15 and 146 at 0.20 (test accuracy 0.08 and rising), against 289+
+   in grokked runs. The count of clean neurons tracks progress toward grokking.
+
+So for this ReLU network under AdamW, the Θ(log p) prediction fails and the all-frequencies picture holds.
+One reason the prediction may not apply: it was derived for a quadratic activation, where a neuron's output
+grows like the cube of its weight scale and the L2 penalty like the square, so one large neuron is cheaper
+than several small ones. For a ReLU neuron both grow like the square, and that argument gives no
+preference. Part 2 (`freq.py`) separates activation from optimizer: ReLU and quadratic networks, each
+under AdamW and under SGD with an L2 penalty.
 
 ## Conventions
 
