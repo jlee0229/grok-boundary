@@ -19,13 +19,16 @@ import torch.nn as nn
 
 class BatchedMLP(nn.Module):
     def __init__(self, p: int, width: int, init_seeds, init_scale: float = 1.0, dtype=torch.float32,
-                 ulp_flips=None):
+                 ulp_flips=None, activation: str = "relu"):
         """ulp_flips: optional list (one entry per replica) of None or an int seed. With a seed, one
         randomly chosen entry of that replica's W_in is moved by one floating-point step (the
         smallest possible change). Used as a chaos control: how much do outcomes move when nothing
-        but rounding-level noise differs?"""
+        but rounding-level noise differs?
+        activation: "relu" (every step so far) or "quad" (h = pre^2, the network most of the theory is
+        written for; step 6 compares the two)."""
         super().__init__()
-        self.p, self.width = p, width
+        assert activation in ("relu", "quad"), activation
+        self.p, self.width, self.activation = p, width, activation
         w_in, w_out = [], []
         for s in init_seeds:
             # Build exactly what grok.py builds for seed s, then copy the weights in. grok.py calls
@@ -69,7 +72,7 @@ class BatchedMLP(nn.Module):
         """a, b: [R, n] integer inputs -> hidden activations [R, n, H]."""
         r = torch.arange(self.n_replicas, device=a.device)[:, None]   # [R, 1], broadcasts against [R, n]
         pre = self.W_in[r, a] + self.W_in[r, b + self.p]              # [R, n, H]
-        return torch.relu(pre)
+        return torch.relu(pre) if self.activation == "relu" else pre * pre
 
     def forward(self, a, b):
         """Logits [R, n, p]."""

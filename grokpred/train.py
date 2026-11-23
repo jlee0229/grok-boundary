@@ -43,7 +43,7 @@ import torch
 from .data import batched_split, swap_pair
 from .losses import DEGRADED_MARGIN, collapse_fraction, margins, per_example_ce, training_loss
 from .model import BatchedMLP
-from .optim import BatchedAdamW
+from .optim import BatchedAdamW, BatchedSGD
 
 
 def pick_device(name: str = "auto"):
@@ -150,7 +150,8 @@ def _save(out_path, steps_logged, logs, meta, model=None, snaps=None):
 
 def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_every=100,
                 save_every=10_000, verbose=True, stop_rule=None, snapshot_steps=None, snapshot_replicas=None):
-    """cfg: shared settings {p, width, frac, steps, loss, dtype, betas, init_scale}.
+    """cfg: shared settings {p, width, frac, steps, loss, dtype, betas, init_scale}; optionally
+    activation ("relu" default, or "quad") and optimizer ("adamw" default, or "sgd" with cfg["momentum"]).
     replicas: list of dicts {init_seed, mask_seed, lr, wd, eps[, ulp_flip]}.
     stop_rule: None, or {"threshold": 0.95, "patience": 5000} to end the batch early (see GrokStopper).
     snapshot_steps: None, or steps at which to keep every replica's weights (float16, <out_path>.snaps.pt).
@@ -168,10 +169,17 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
         D["w_tr"] = torch.ones(D["y_tr"].shape, dtype=dtype, device=device)   # 1 = pair is trained on
     model = BatchedMLP(cfg["p"], cfg["width"], [r["init_seed"] for r in replicas],
                        cfg.get("init_scale", 1.0), dtype,
-                       ulp_flips=[r.get("ulp_flip") for r in replicas]).to(device)
-    opt = BatchedAdamW(model.parameters(),
-                       lr=[r["lr"] for r in replicas], weight_decay=[r["wd"] for r in replicas],
-                       eps=[r["eps"] for r in replicas], betas=tuple(cfg.get("betas", (0.9, 0.98))))
+                       ulp_flips=[r.get("ulp_flip") for r in replicas],
+                       activation=cfg.get("activation", "relu")).to(device)
+    if cfg.get("optimizer", "adamw") == "adamw":
+        opt = BatchedAdamW(model.parameters(),
+                           lr=[r["lr"] for r in replicas], weight_decay=[r["wd"] for r in replicas],
+                           eps=[r["eps"] for r in replicas], betas=tuple(cfg.get("betas", (0.9, 0.98))))
+    elif cfg["optimizer"] == "sgd":                # momentum SGD with an L2 penalty (eps and betas unused)
+        opt = BatchedSGD(model.parameters(), lr=[r["lr"] for r in replicas],
+                         weight_decay=[r["wd"] for r in replicas], momentum=cfg.get("momentum", 0.9))
+    else:
+        raise ValueError(f"unknown optimizer {cfg['optimizer']!r}")
 
     meta = {
         "cfg": cfg, "replicas": replicas, "device": str(device),

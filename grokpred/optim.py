@@ -54,3 +54,44 @@ class BatchedAdamW:
 
     def state_dict(self):
         return {"t": self.t, "m": [x.cpu() for x in self.m], "v": [x.cpu() for x in self.v]}
+
+
+class BatchedSGD:
+    """Gradient descent with momentum and an L2 penalty, with a different lr / weight decay per replica.
+
+    This is "coupled" weight decay: the penalty (wd / 2) * |theta|^2 is part of the loss, so its gradient
+    wd * theta goes through the same update as the data gradient. (AdamW above instead shrinks the
+    weights directly, outside Adam's per-weight rescaling.) Follows torch.optim.SGD:
+        g     <- grad + wd * theta
+        buf   <- momentum * buf + g          (buf starts as g)
+        theta <- theta - lr * buf
+    Full-batch training with this optimizer has a stationary point exactly where loss + L2 penalty does,
+    which is what step 6 needs in order to ask what plain L2 regularization prefers.
+    """
+
+    def __init__(self, params, lr, weight_decay, momentum=0.9):
+        self.params = list(params)
+        vec = lambda x: torch.as_tensor(x, dtype=torch.float64)
+        self.hyper = []
+        for p in self.params:
+            shape = (-1,) + (1,) * (p.dim() - 1)
+            cast = lambda x: x.view(shape).to(dtype=p.dtype, device=p.device)
+            self.hyper.append(dict(lr=cast(vec(lr)), wd=cast(vec(weight_decay))))
+        self.momentum = momentum
+        self.t = 0
+        self.buf = [torch.zeros_like(p) for p in self.params]
+
+    def zero_grad(self):
+        for p in self.params:
+            p.grad = None
+
+    @torch.no_grad()
+    def step(self):
+        self.t += 1
+        for p, buf, h in zip(self.params, self.buf, self.hyper):
+            g = p.grad + h["wd"] * p
+            if self.t == 1:
+                buf.copy_(g)
+            else:
+                buf.mul_(self.momentum).add_(g)
+            p.sub_(h["lr"] * buf)

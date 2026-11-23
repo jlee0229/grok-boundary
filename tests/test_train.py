@@ -189,3 +189,44 @@ def test_snapshots_can_keep_only_some_replicas(tmp_path):
     snaps, final = torch.load(str(tmp_path / "x") + ".snaps.pt"), torch.load(str(tmp_path / "x") + ".final.pt")
     assert snaps["W_in"].shape == (1, 1, 22, 16)
     assert torch.equal(snaps["W_in"][0, 0], final["W_in"][2].half())
+
+
+def test_batched_sgd_matches_torch_sgd():
+    # BatchedSGD (per-replica lr and weight decay) against torch.optim.SGD run on each replica alone.
+    from grokpred.optim import BatchedSGD
+    torch.manual_seed(0)
+    W = torch.randn(3, 5, 4, dtype=torch.float64)
+    target = torch.randn(3, 5, 4, dtype=torch.float64)
+    lrs, wds = [0.1, 0.03, 0.3], [0.0, 0.1, 1.0]
+    batched = torch.nn.Parameter(W.clone())
+    opt = BatchedSGD([batched], lr=lrs, weight_decay=wds, momentum=0.9)
+    singles = [torch.nn.Parameter(W[r].clone()) for r in range(3)]
+    opts = [torch.optim.SGD([w], lr=lr, weight_decay=wd, momentum=0.9) for w, lr, wd in zip(singles, lrs, wds)]
+    for _ in range(25):
+        opt.zero_grad()
+        ((batched - target) ** 2).sum().backward()
+        opt.step()
+        for r in range(3):
+            opts[r].zero_grad()
+            ((singles[r] - target[r]) ** 2).sum().backward()
+            opts[r].step()
+    for r in range(3):
+        assert torch.isfinite(batched[r]).all() and torch.allclose(batched[r], singles[r], rtol=1e-12, atol=1e-14)
+
+
+def test_quadratic_activation_and_sgd_run_end_to_end(tmp_path):
+    cfg = dict(p=11, width=16, frac=0.5, steps=20, loss="margin", dtype="float32", betas=[0.9, 0.98],
+               activation="quad", optimizer="sgd", momentum=0.9)
+    reps = [dict(init_seed=s, mask_seed=s, lr=0.5, wd=1e-3, eps=1e-8) for s in range(2)]
+    meta = train_batch(cfg, reps, str(tmp_path / "q"), device="cpu", log_every=10, verbose=False)
+    logs = np.load(str(tmp_path / "q.npz"))
+    assert meta["complete"] and np.isfinite(logs["train_loss"]).all()
+    assert logs["train_loss"][-1].mean() < logs["train_loss"][0].mean()        # it learns something
+    # the quadratic network really squares: hidden activations are >= 0 and symmetric in the sign of the weights
+    from grokpred.model import BatchedMLP
+    m = BatchedMLP(11, 8, [0], activation="quad")
+    a = torch.zeros(1, 3, dtype=torch.long); b = torch.arange(3)[None]
+    h1 = m.hidden(a, b)
+    with torch.no_grad():
+        m.W_in.mul_(-1)
+    assert torch.equal(h1, m.hidden(a, b)) and (h1 >= 0).all()
