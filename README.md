@@ -432,7 +432,7 @@ the expected values (K_eff = the number of frequencies built in, phase relation 
 
 ### Step 6 results, part 1: the networks steps 1–3 already trained (2026-11-23)
 
-No new training: final weights of 870 runs at p = 97, width 512, AdamW. Full tables:
+No new training: final weights of 868 runs at p = 97, width 512, AdamW. Full tables:
 `runs/step6/SUMMARY_freq.md`.
 
 | setting (train fraction 0.40, 4 seeds) | trained to | K_eff of 48 | weakest / strongest α | clean neurons of 512 | balance |
@@ -442,8 +442,9 @@ No new training: final weights of 870 runs at p = 97, width 512, AdamW. Full tab
 | wd 0.1 | 100,000 | 44.4 | 0.29 | 354 (12 dead) | 1.02 |
 | wd 0 (not grokked) | 100,000 | – | – | 22 | 1.56 |
 
-1. **Every grokked network uses all 48 frequencies**, nearly evenly: all 48 amplitudes are above 10% of the
-   largest in every grokked run, and K_eff is 44–47.
+1. **Every grokked network uses all 48 frequencies, or all but one**, nearly evenly: in each of the 664 grokked
+   runs at least 47 of the 48 amplitudes are above 10% of the largest and at least 47 frequencies have a clean
+   neuron; K_eff is 44–47 in the median run of every setting (smallest single run: 41.6).
 2. **More training makes the use more even, not sparser.** The same four runs measured at step 9,900 and at
    step 100,000: K_eff 45.7 → 47.4, the weakest frequency rises from 34% to 56% of the strongest, clean neurons
    go from 368 to 510 of 512, and each frequency ends with 7–11 neurons. The weight norm falls only 3% meanwhile.
