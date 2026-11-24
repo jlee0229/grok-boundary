@@ -230,3 +230,41 @@ def test_quadratic_activation_and_sgd_run_end_to_end(tmp_path):
     with torch.no_grad():
         m.W_in.mul_(-1)
     assert torch.equal(h1, m.hidden(a, b)) and (h1 >= 0).all()
+
+
+def test_resume_continues_exactly_where_an_interrupted_batch_stopped(tmp_path, monkeypatch):
+    # The same batch twice: once straight through, once killed at step 350 and started again. The second
+    # run must pick up at the last checkpoint (step 300) and end with identical logs, weights and snapshots,
+    # and with the early-stop count carried over (threshold 0 is met from step 0, so both stop at step 450).
+    import grokpred.train as T
+    cfg = dict(p=11, width=16, frac=0.5, steps=1000, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    reps = [dict(init_seed=s, mask_seed=s, lr=1e-3, wd=1.0, eps=1e-8) for s in range(3)]
+    kw = dict(device="cpu", log_every=50, save_every=100, verbose=False, snapshot_steps=[150, 400],
+              stop_rule={"threshold": 0.0, "patience": 450})
+    a, b = str(tmp_path / "straight"), str(tmp_path / "resumed")
+    meta_a = train_batch(cfg, reps, a, **kw)
+
+    real_evaluate, n_logs = T.evaluate, {"n": 0}
+
+    def evaluate_then_die(model, D):
+        n_logs["n"] += 1
+        if n_logs["n"] == 8:                     # logs are at steps 0, 50, ...: the 8th is step 350
+            raise KeyboardInterrupt
+        return real_evaluate(model, D)
+
+    monkeypatch.setattr(T, "evaluate", evaluate_then_die)
+    with pytest.raises(KeyboardInterrupt):
+        train_batch(cfg, reps, b, resume=True, **kw)
+    monkeypatch.setattr(T, "evaluate", real_evaluate)
+    meta_b = train_batch(cfg, reps, b, resume=True, **kw)
+
+    assert meta_b["resumed_at"] == [300] and meta_a["stopped_early_at"] == meta_b["stopped_early_at"] == 450
+    A, B = np.load(a + ".npz"), np.load(b + ".npz")
+    assert sorted(A.files) == sorted(B.files)
+    for k in A.files:
+        assert np.array_equal(A[k], B[k]), k
+    for suffix in (".final.pt", ".snaps.pt"):
+        X, Y = torch.load(a + suffix), torch.load(b + suffix)
+        assert X.keys() == Y.keys()
+        assert all(torch.equal(torch.as_tensor(X[k]), torch.as_tensor(Y[k])) for k in X), suffix
+    assert not (tmp_path / "resumed.ckpt.pt").exists()        # removed once the batch is complete

@@ -31,6 +31,12 @@ step's update, i.e. after that many updates), saved as float16 to <out_path>.sna
 Optional early stop (`stop_rule`): a batch ends before the step budget once every replica has kept test
 accuracy >= threshold for `patience` steps. Only whole batches stop, so no replica's run is cut short
 before it has grokked and held it.
+
+Optional checkpoints (`resume=True`): every `save_every` steps the weights, the optimizer's moments, the
+logs so far and the early-stop counters go to <out_path>.ckpt.pt. A later call with the same arguments
+starts from that file instead of from step 0, and continues exactly as the uninterrupted run would have
+(tests/test_train.py checks the logs are identical). This is for runs longer than a cluster job may last.
+The file is deleted when the batch completes. Not available together with forks.
 """
 import json
 import os
@@ -136,10 +142,13 @@ def evaluate(model, D):
 
 def _save(out_path, steps_logged, logs, meta, model=None, snaps=None):
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    np.savez_compressed(out_path + ".npz", step=np.array(steps_logged),
+    # Written under a temporary name and then renamed, so a job killed mid-save leaves the old file intact.
+    np.savez_compressed(out_path + ".tmp.npz", step=np.array(steps_logged),
                         **{k: np.stack(v) for k, v in logs.items()})
-    with open(out_path + ".json", "w") as f:
+    os.replace(out_path + ".tmp.npz", out_path + ".npz")
+    with open(out_path + ".tmp.json", "w") as f:
         json.dump(meta, f, indent=1)
+    os.replace(out_path + ".tmp.json", out_path + ".json")
     if model is not None:
         torch.save({"W_in": model.W_in.detach().cpu(), "W_out": model.W_out.detach().cpu()},
                    out_path + ".final.pt")
@@ -148,14 +157,41 @@ def _save(out_path, steps_logged, logs, meta, model=None, snaps=None):
                    out_path + ".snaps.pt")
 
 
+def _save_checkpoint(out_path, step, model, opt, steps_logged, logs, meta, snaps, stopper):
+    """Everything needed to continue from `step` (= number of updates done so far)."""
+    state = {"step": step, "cfg": meta["cfg"], "replicas": meta["replicas"],
+             "W_in": model.W_in.detach().cpu(), "W_out": model.W_out.detach().cpu(), "opt": opt.state_dict(),
+             "steps_logged": steps_logged, "logs": {k: np.stack(v) for k, v in logs.items()},
+             "snaps": snaps, "since": None if stopper is None else stopper.since,
+             "seconds": meta["seconds"], "nonfinite": meta["nonfinite_loss_at_log_step"],
+             "resumed_at": meta["resumed_at"]}
+    torch.save(state, out_path + ".ckpt.tmp")
+    os.replace(out_path + ".ckpt.tmp", out_path + ".ckpt.pt")
+
+
+def _load_checkpoint(out_path, cfg, replicas, model, opt, stopper):
+    """Put a checkpoint's state back into model / opt / stopper; returns the rest (step, logs, snapshots)."""
+    ck = torch.load(out_path + ".ckpt.pt", weights_only=False)
+    assert ck["cfg"] == cfg and ck["replicas"] == replicas, "checkpoint is from a different batch"
+    with torch.no_grad():
+        model.W_in.copy_(ck["W_in"])
+        model.W_out.copy_(ck["W_out"])
+    opt.load_state_dict(ck["opt"])
+    if stopper is not None:
+        stopper.since = ck["since"]
+    return ck
+
+
 def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_every=100,
-                save_every=10_000, verbose=True, stop_rule=None, snapshot_steps=None, snapshot_replicas=None):
+                save_every=10_000, verbose=True, stop_rule=None, snapshot_steps=None, snapshot_replicas=None,
+                resume=False):
     """cfg: shared settings {p, width, frac, steps, loss, dtype, betas, init_scale}; optionally
     activation ("relu" default, or "quad") and optimizer ("adamw" default, or "sgd" with cfg["momentum"]).
     replicas: list of dicts {init_seed, mask_seed, lr, wd, eps[, ulp_flip]}.
     stop_rule: None, or {"threshold": 0.95, "patience": 5000} to end the batch early (see GrokStopper).
     snapshot_steps: None, or steps at which to keep every replica's weights (float16, <out_path>.snaps.pt).
     snapshot_replicas: None (all), or the replica indices to keep in those snapshots.
+    resume: keep a checkpoint every save_every steps and start from it if one is there (see the top of this file).
     Saves <out_path>.npz (logs, shape [n_logs, R]), <out_path>.json (cfg, replicas, environment) and
     <out_path>.final.pt (final weights)."""
     device = pick_device(device)
@@ -188,6 +224,7 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
         "tf32": bool(device.type == "cuda" and torch.backends.cuda.matmul.allow_tf32),
         "seconds": None, "nonfinite_loss_at_log_step": None, "complete": False,
         "stop_rule": stop_rule, "stopped_early_at": None, "fork_check": [],
+        "resumed_at": [],                        # steps at which a later job picked this batch up again
     }
     stopper = GrokStopper(len(replicas), **stop_rule) if stop_rule else None
     logs, steps_logged = {}, []
@@ -195,14 +232,28 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
     snapshot_steps = set(snapshot_steps or [])
     keep = slice(None) if snapshot_replicas is None else torch.tensor(snapshot_replicas)
     meta["snapshot_replicas"] = snapshot_replicas
+    start, t_before = 0, 0.0                     # first step of this call; seconds spent in earlier calls
+    if resume:
+        assert not any(k in r for r in replicas for k in ("ulp_at", "noise_at", "swap_at", "drop_at")), \
+            "resume does not restore fork perturbations"
+        if os.path.exists(out_path + ".ckpt.pt"):
+            ck = _load_checkpoint(out_path, cfg, replicas, model, opt, stopper)
+            start, snaps, t_before = ck["step"], ck["snaps"], ck["seconds"]
+            steps_logged, logs = list(ck["steps_logged"]), {k: list(v) for k, v in ck["logs"].items()}
+            meta["nonfinite_loss_at_log_step"] = ck["nonfinite"]
+            meta["resumed_at"] = ck["resumed_at"] + [start]
+            if verbose:
+                print(f"resuming from step {start}", flush=True)
     t0 = time.time()
-    for step in range(cfg["steps"] + 1):
+    for step in range(start, cfg["steps"] + 1):
         is_last = step == cfg["steps"]
-        if step in snapshot_steps:
+        # The step a checkpoint was written at was snapshotted and logged before the write: only train from it.
+        fresh = not (resume and step == start and start > 0)
+        if step in snapshot_steps and fresh:
             snaps["step"].append(step)
             snaps["W_in"].append(model.W_in.detach().to("cpu", torch.float16)[keep])
             snaps["W_out"].append(model.W_out.detach().to("cpu", torch.float16)[keep])
-        if step % log_every == 0 or is_last:
+        if (step % log_every == 0 or is_last) and fresh:
             row = evaluate(model, D)
             for k, v in row.items():
                 logs.setdefault(k, []).append(v)
@@ -217,8 +268,10 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
                 meta["stopped_early_at"] = step
                 break
             if step > 0 and step % save_every == 0 and not is_last:
-                meta["seconds"] = round(time.time() - t0, 1)
+                meta["seconds"] = round(t_before + time.time() - t0, 1)
                 _save(out_path, steps_logged, logs, meta)
+                if resume:
+                    _save_checkpoint(out_path, step, model, opt, steps_logged, logs, meta, snaps, stopper)
         if is_last:
             break
         apply_events(step, model, D, replicas, meta["fork_check"])
@@ -227,6 +280,8 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
         loss.sum().backward()
         opt.step()
 
-    meta["seconds"], meta["complete"] = round(time.time() - t0, 1), True
+    meta["seconds"], meta["complete"] = round(t_before + time.time() - t0, 1), True
     _save(out_path, steps_logged, logs, meta, model, snaps)
+    if resume and os.path.exists(out_path + ".ckpt.pt"):
+        os.remove(out_path + ".ckpt.pt")
     return meta

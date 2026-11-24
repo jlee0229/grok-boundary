@@ -21,6 +21,14 @@ Running both at some p shows whether the boundary depends on width.
 Usage:
   python scaling.py --p 197 --frac 0.15 [--width 512] [--masks 4 --inits 4] [--steps 100000]
   python scaling.py --p 31 --frac 0.5 --steps 300 --smoke        # 2 masks x 2 inits, for plumbing checks
+
+Two follow-ups reuse this driver with other options:
+  long runs (millions of steps, to see where the boundary ends up):
+      --steps 3000000 --patience 20000 --log_every 500 --resume --snaps 10000 100000 1000000
+  frequency use over time (keep training after grokking, saving the weights on the way):
+      --steps 150000 --patience 0 --resume --snaps 18000 36000 75000
+--resume keeps a checkpoint, so a job that hits the cluster's time limit or is preempted can be submitted
+again and continues where it stopped.
 """
 import argparse
 
@@ -54,7 +62,10 @@ def main():
     ap.add_argument("--wd", type=float, default=WD)
     ap.add_argument("--steps", type=int, default=100_000)
     ap.add_argument("--patience", type=int, default=5000,
-                    help="stop once every run has kept test accuracy >= 0.95 for this many steps")
+                    help="stop once every run has kept test accuracy >= 0.95 for this many steps; 0 = train to --steps")
+    ap.add_argument("--snaps", type=int, nargs="*", default=[], help="also save every run's weights at these steps")
+    ap.add_argument("--resume", action="store_true",
+                    help="checkpoint every 10,000 steps; start from the checkpoint if there is one")
     ap.add_argument("--device", default="auto", help="auto = cuda if available, else cpu")
     ap.add_argument("--out", default="runs/scaling")
     ap.add_argument("--log_every", type=int, default=100)
@@ -67,7 +78,8 @@ def main():
                experiment="scaling", loss="margin", dtype="float32", n_masks=n_masks, n_inits=n_inits)
     out = f"{a.out}/{run_name(a.p, width, a.frac, a.wd)}" + ("_smoke" if a.smoke else "")
     meta = train_batch(cfg, replicas_for(n_masks, n_inits, a.wd), out, device=a.device, log_every=a.log_every,
-                       stop_rule={"threshold": 0.95, "patience": a.patience})
+                       stop_rule={"threshold": 0.95, "patience": a.patience} if a.patience > 0 else None,
+                       snapshot_steps=a.snaps, resume=a.resume)
     print(f"done: {out}  ({meta['seconds']} s on {meta['device']} {meta['device_name']}, "
           f"stopped early at {meta['stopped_early_at']})")
 

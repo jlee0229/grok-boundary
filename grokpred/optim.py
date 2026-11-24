@@ -55,6 +55,13 @@ class BatchedAdamW:
     def state_dict(self):
         return {"t": self.t, "m": [x.cpu() for x in self.m], "v": [x.cpu() for x in self.v]}
 
+    @torch.no_grad()
+    def load_state_dict(self, state):
+        """Continue from a saved state: the step count and both moment estimates."""
+        self.t = state["t"]
+        for mine, saved in zip(self.m + self.v, state["m"] + state["v"]):
+            mine.copy_(saved)
+
 
 class BatchedSGD:
     """Gradient descent with momentum and an L2 penalty, with a different lr / weight decay per replica.
@@ -84,6 +91,15 @@ class BatchedSGD:
     def zero_grad(self):
         for p in self.params:
             p.grad = None
+
+    def state_dict(self):
+        return {"t": self.t, "buf": [x.cpu() for x in self.buf]}
+
+    @torch.no_grad()
+    def load_state_dict(self, state):
+        self.t = state["t"]
+        for mine, saved in zip(self.buf, state["buf"]):
+            mine.copy_(saved)
 
     @torch.no_grad()
     def step(self):
