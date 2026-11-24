@@ -20,6 +20,11 @@ Optional per-replica perturbations ("forks"), keys in a replica's dict:
   drop_at, drop_pairs  after `drop_at` steps, leave the training pairs drop_pairs = [[a, b], ...] out of
                        the training loss (weight 0). The test set is unchanged, so every copy is scored
                        on the same test pairs. Train-set logs (accuracy, margins) still include them.
+  shrink_at, shrink_keep
+                       after `shrink_at` steps, keep only the first shrink_keep training pairs in the loss
+                       (weight 0 for the rest). Masks are nested (see data.py), so with
+                       shrink_keep = int(f * p * p) the run continues on exactly the training set its mask
+                       would have at the smaller fraction f. The test set is unchanged.
   base                 index of the unperturbed twin in the same batch (same mask, init, settings).
                        Just before the perturbation, the largest difference between the two is
                        recorded in meta["fork_check"]; it should be exactly 0.
@@ -36,7 +41,8 @@ Optional checkpoints (`resume=True`): every `save_every` steps the weights, the 
 logs so far and the early-stop counters go to <out_path>.ckpt.pt. A later call with the same arguments
 starts from that file instead of from step 0, and continues exactly as the uninterrupted run would have
 (tests/test_train.py checks the logs are identical). This is for runs longer than a cluster job may last.
-The file is deleted when the batch completes. Not available together with forks.
+The file is deleted when the batch completes. With forks, the checkpoint also holds the training set as the
+forks have left it (swapped pairs, loss weights).
 """
 import json
 import os
@@ -90,8 +96,8 @@ class GrokStopper:
 def apply_events(step, model, D, replicas, fork_check):
     for r, rep in enumerate(replicas):
         ulp, swap, noise = rep.get("ulp_at") == step, rep.get("swap_at") == step, rep.get("noise_at") == step
-        drop = rep.get("drop_at") == step
-        if not (ulp or swap or noise or drop):
+        drop, shrink = rep.get("drop_at") == step, rep.get("shrink_at") == step
+        if not (ulp or swap or noise or drop or shrink):
             continue
         if "base" in rep:
             b = rep["base"]
@@ -109,6 +115,8 @@ def apply_events(step, model, D, replicas, fork_check):
                 hit = ((D["a_tr"][r] == a) & (D["b_tr"][r] == b)).nonzero().flatten()
                 assert len(hit) == 1, f"pair ({a}, {b}) is not in replica {r}'s training set"
                 D["w_tr"][r, hit] = 0
+        if shrink:
+            D["w_tr"][r, rep["shrink_keep"]:] = 0
 
 
 @torch.no_grad()
@@ -157,14 +165,19 @@ def _save(out_path, steps_logged, logs, meta, model=None, snaps=None):
                    out_path + ".snaps.pt")
 
 
-def _save_checkpoint(out_path, step, model, opt, steps_logged, logs, meta, snaps, stopper):
-    """Everything needed to continue from `step` (= number of updates done so far)."""
+FORK_KEYS = ("ulp_at", "noise_at", "swap_at", "drop_at", "shrink_at")
+
+
+def _save_checkpoint(out_path, step, model, opt, steps_logged, logs, meta, snaps, stopper, D=None):
+    """Everything needed to continue from `step` (= number of updates done so far). D: the training and
+    test pairs, saved only when forks may have changed them."""
     state = {"step": step, "cfg": meta["cfg"], "replicas": meta["replicas"],
              "W_in": model.W_in.detach().cpu(), "W_out": model.W_out.detach().cpu(), "opt": opt.state_dict(),
              "steps_logged": steps_logged, "logs": {k: np.stack(v) for k, v in logs.items()},
              "snaps": snaps, "since": None if stopper is None else stopper.since,
              "seconds": meta["seconds"], "nonfinite": meta["nonfinite_loss_at_log_step"],
-             "resumed_at": meta["resumed_at"]}
+             "resumed_at": meta["resumed_at"], "fork_check": meta["fork_check"],
+             "D": None if D is None else {k: v.cpu() for k, v in D.items()}}
     torch.save(state, out_path + ".ckpt.tmp")
     os.replace(out_path + ".ckpt.tmp", out_path + ".ckpt.pt")
 
@@ -201,7 +214,7 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
         raise ValueError("MPS has no float64: run ce64 / float64 configs on CPU or CUDA")
 
     D = batched_split(cfg["p"], cfg["frac"], [r["mask_seed"] for r in replicas], device)
-    if any(r.get("drop_at") is not None for r in replicas):
+    if any(r.get("drop_at") is not None or r.get("shrink_at") is not None for r in replicas):
         D["w_tr"] = torch.ones(D["y_tr"].shape, dtype=dtype, device=device)   # 1 = pair is trained on
     model = BatchedMLP(cfg["p"], cfg["width"], [r["init_seed"] for r in replicas],
                        cfg.get("init_scale", 1.0), dtype,
@@ -233,11 +246,13 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
     keep = slice(None) if snapshot_replicas is None else torch.tensor(snapshot_replicas)
     meta["snapshot_replicas"] = snapshot_replicas
     start, t_before = 0, 0.0                     # first step of this call; seconds spent in earlier calls
+    has_forks = any(k in r for r in replicas for k in FORK_KEYS)
     if resume:
-        assert not any(k in r for r in replicas for k in ("ulp_at", "noise_at", "swap_at", "drop_at")), \
-            "resume does not restore fork perturbations"
         if os.path.exists(out_path + ".ckpt.pt"):
             ck = _load_checkpoint(out_path, cfg, replicas, model, opt, stopper)
+            if ck["D"] is not None:                # the training set as the forks so far have left it
+                D.update({k: v.to(device) for k, v in ck["D"].items()})
+            meta["fork_check"] = ck["fork_check"]
             start, snaps, t_before = ck["step"], ck["snaps"], ck["seconds"]
             steps_logged, logs = list(ck["steps_logged"]), {k: list(v) for k, v in ck["logs"].items()}
             meta["nonfinite_loss_at_log_step"] = ck["nonfinite"]
@@ -271,7 +286,8 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
                 meta["seconds"] = round(t_before + time.time() - t0, 1)
                 _save(out_path, steps_logged, logs, meta)
                 if resume:
-                    _save_checkpoint(out_path, step, model, opt, steps_logged, logs, meta, snaps, stopper)
+                    _save_checkpoint(out_path, step, model, opt, steps_logged, logs, meta, snaps, stopper,
+                                     D if has_forks else None)
         if is_last:
             break
         apply_events(step, model, D, replicas, meta["fork_check"])

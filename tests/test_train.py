@@ -268,3 +268,44 @@ def test_resume_continues_exactly_where_an_interrupted_batch_stopped(tmp_path, m
         assert X.keys() == Y.keys()
         assert all(torch.equal(torch.as_tensor(X[k]), torch.as_tensor(Y[k])) for k in X), suffix
     assert not (tmp_path / "resumed.ckpt.pt").exists()        # removed once the batch is complete
+
+
+def test_shrink_keeps_the_first_pairs_and_survives_a_resume(tmp_path, monkeypatch):
+    # Replica 0 is the base run. Replicas 1 and 2 have their training set cut to its first 20 pairs, one
+    # before and one after the step the batch is killed at. Until its cut each copy must equal the base
+    # (fork_check), after it it must differ, and the killed-and-resumed batch must match the straight one.
+    import grokpred.train as T
+    cfg = dict(p=11, width=16, frac=0.5, steps=600, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    base = dict(init_seed=0, mask_seed=0, lr=1e-3, wd=1.0, eps=1e-8)
+    # (4 copies, not 3: on a CPU the last copy of an odd-sized batch can take another code path and drift
+    # by rounding; see "Checks added 2026-11-23" in the README. GPUs do not show this.)
+    reps = [base, dict(base, shrink_at=120, shrink_keep=20, base=0), dict(base, shrink_at=320, shrink_keep=20, base=0), base]
+    kw = dict(device="cpu", log_every=50, save_every=100, verbose=False)
+    a, b = str(tmp_path / "straight"), str(tmp_path / "resumed")
+    meta_a = train_batch(cfg, reps, a, **kw)
+    assert [c["max_abs_diff_before"] for c in meta_a["fork_check"]] == [0.0, 0.0]
+    A = np.load(a + ".npz")
+    step = list(A["step"])
+    loss = A["train_loss"]
+    assert np.array_equal(loss[: step.index(100) + 1, 1], loss[: step.index(100) + 1, 0])       # same until the cut
+    assert not np.array_equal(loss[step.index(200):, 1], loss[step.index(200):, 0])             # different after
+    assert np.array_equal(loss[: step.index(300) + 1, 2], loss[: step.index(300) + 1, 0])
+    assert not np.array_equal(loss[step.index(400):, 2], loss[step.index(400):, 0])
+
+    real_evaluate, n_logs = T.evaluate, {"n": 0}
+
+    def evaluate_then_die(model, D):
+        n_logs["n"] += 1
+        if n_logs["n"] == 8:                     # the 8th log is step 350; the last checkpoint is at step 300
+            raise KeyboardInterrupt
+        return real_evaluate(model, D)
+
+    monkeypatch.setattr(T, "evaluate", evaluate_then_die)
+    with pytest.raises(KeyboardInterrupt):
+        train_batch(cfg, reps, b, resume=True, **kw)
+    monkeypatch.setattr(T, "evaluate", real_evaluate)
+    meta_b = train_batch(cfg, reps, b, resume=True, **kw)
+    assert meta_b["resumed_at"] == [300] and meta_b["fork_check"] == meta_a["fork_check"]
+    B = np.load(b + ".npz")
+    for k in A.files:
+        assert np.array_equal(A[k], B[k]), k

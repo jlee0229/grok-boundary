@@ -14,7 +14,7 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 | 3. Crossed variance decomposition | How much outcome variance comes from the split, the init, their interaction, and numerics (thread count, device, one-bit flips)? | done: spread is 95% deterministic, mostly mask-x-init, and very sensitive to single training pairs (see "Step 3 results") |
 | 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): done: per-neuron periodicity at step 500 already predicts t95 (R² 0.33), 0.59 by step 3,000; about 35% of the spread is a deterministic deviation that changes with any single training pair (see "Step 4 results"); follow-up: that deviation is set in the first few hundred steps, and early weights recover up to 29% of it (see "Step 4 follow-up"); 12 richer sets of early features recover no more (see "Step 4 follow-up, part C") |
 | 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | done: no single power law. The fitted critical fraction falls like p^-0.7 to p^-0.8 below p = 97 and like p^-1/2 (about 1.9/√p) from p = 97 to 401; a boundary at a fixed step budget is that plus a budget-dependent offset, so its exponent ranges from −0.15 to −0.8 with budget, p and width (see "Step 5 results") |
-| 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | done: not in this network. ReLU networks keep every frequency under AdamW and under SGD with L2 up to p = 127; just after grokking at p = 401 they use most of them, unevenly (73–88% of 200 above a tenth of the strongest, for width ∝ p); a quadratic network under SGD with L2 keeps a minority (8–30 for p = 31–401) (see "Step 6") |
+| 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | done: not in this network. ReLU networks end up using every frequency they have neurons for, under AdamW (p = 31–401; at large p the last ones take 50,000–100,000 steps after grokking) and under SGD with L2 (p ≤ 97); with 2.6 neurons per frequency they stop at about four fifths; a quadratic network under SGD with L2 keeps a minority (8–30 for p = 31–401) (see "Step 6") |
 
 ## Code
 
@@ -608,9 +608,9 @@ What this says about the plan's question, "which scaling does each measurement t
 - *The fitted critical fraction* tracks p^-1/2 once p is about 100 or more, at about 1.9/√p. That is inside
   the range (1.5–2.3)/√p the review's detectability heuristic gives, though the review derived it for the
   no-delay threshold and expected the eventual threshold to fall faster: like p^-2/3 if the network needs
-  every frequency, or about 1/p if log p of them were enough. Neither shows up at p = 97–401. (Step 6: these
-  networks use every frequency up to p = 127; at p = 401 they generalize with 73–88% of them above a tenth of
-  the strongest, still far more than log p.) The −0.7 to −0.8 measured below p = 97 matches the exponent the review read off
+  every frequency, or about 1/p if log p of them were enough. Neither shows up at p = 97–401. (Step 6: given enough
+  neurons these networks end up using every frequency at every p; at p = 401 they already generalize with
+  73–88% of them above a tenth of the strongest, still far more than log p.) The −0.7 to −0.8 measured below p = 97 matches the exponent the review read off
   published curves for p = 11–127; here it does not continue.
 - *A boundary at a fixed step budget* is that critical fraction plus an offset set by the budget, so its
   apparent exponent can be anything from about −0.15 to −0.8 depending on the budget, the range of p and
@@ -799,6 +799,45 @@ amplitude α is more than a tenth of the strongest one's.
 
 Findings 6–8 describe networks 2,000 steps after grokking. Whether the large-p networks even out with more
 training, as p = 97 did in part 1, is what part 4 tests.
+
+### Step 6 results, part 4: frequency use over time at large p (2026-11-24)
+
+`scaling.py --patience 0 --snaps ...`, `analyze_freq_time.py`; `runs/orcd_step6/freqtime/SUMMARY_freq_time.md`.
+Three of part 3's networks, trained on to step 150,000 instead of stopping 2,000 steps after grokking (2 masks
+x 2 inits each, with step 5's seeds, so the first saved step repeats part 3's measurement: it does). Medians
+over the four runs; all four have test accuracy 1.000 from the second saved step on.
+
+| network | step | K_eff, share of all | above 10% | weakest / strongest α | frequencies with a clean neuron | clean neurons, share of width |
+|---|---|---|---|---|---|---|
+| p = 197, 1,040 units, fraction 0.239 (grokked at 10,300) | 12,500 | 0.82 | 0.97 | 0.04 | 0.98 | 0.31 |
+| | 25,000 | 0.92 | 1.00 | 0.16 | 1.00 | 0.55 |
+| | 50,000 | 0.97 | 1.00 | 0.35 | 1.00 | 0.72 |
+| | 150,000 | 0.98 | 1.00 | 0.50 | 1.00 | 0.84 |
+| p = 401, 2,117 units, fraction 0.163 (grokked at 16,000) | 18,000 | 0.62 | 0.74 | 0.01 | 0.80 | 0.15 |
+| | 36,000 | 0.78 | 0.95 | 0.00 | 0.97 | 0.31 |
+| | 75,000 | 0.88 | 0.98 | 0.00 | 0.99 | 0.42 |
+| | 150,000 | 0.91 | 0.99 | 0.09 | 1.00 | 0.46 |
+| p = 401, 512 units, fraction 0.214 (grokked at 16,800) | 19,000 | 0.43 | 0.56 | 0.00 | 0.58 | 0.39 |
+| | 38,000 | 0.53 | 0.69 | 0.00 | 0.71 | 0.69 |
+| | 75,000 | 0.59 | 0.75 | 0.00 | 0.76 | 0.80 |
+| | 150,000 | 0.63 | 0.79 | 0.00 | 0.79 | 0.86 |
+
+10. **With width ∝ p, the unevenness of part 3 is a matter of time.** At p = 197 the weakest frequency rises
+    from 4% to 50% of the strongest between step 12,500 and 150,000, the same evening-out part 1 saw at p = 97.
+    At p = 401 the share of frequencies above a tenth of the strongest goes from 74% to 95% within 18,000
+    steps and to 99% by step 150,000, when every one of the 200 has a clean neuron. It takes roughly 50,000 to
+    100,000 steps after grokking, and at p = 401 it is still going at 150,000 (K_eff at 91% of its maximum).
+11. **The 512-unit network at p = 401 stops short for lack of neurons.** It goes from 56% to 79% of the
+    frequencies and is levelling off (+13, +6, +4 points per doubling of the step count), while its clean
+    neurons reach 86% of the width: about 440 clean neurons on 158 frequencies, 2.8 each. It still classifies
+    every unseen pair correctly with four fifths of the frequencies.
+12. **A wide network leaves most of its neurons mixed.** At step 150,000 the median neuron of the 2,117-unit
+    network has 7% of its input-weight power on its top frequency and 46% of the neurons are clean; in the
+    512-unit network the median neuron has 91% and nearly every neuron is clean.
+
+So the answer to step 6 for this architecture: under weight decay a ReLU network ends up using every
+frequency it has neurons for, at every p from 31 to 401. Just after grokking it uses fewer, and the larger p
+is, the longer the rest take.
 
 ## Conventions
 

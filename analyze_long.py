@@ -129,7 +129,7 @@ def analyze_sweep(long_rows, step5_rows, fit):
             law=law, acc5=median_at(rows, budget5), acc1m=median_at(rows, 1_000_000),
             acc_end=float(np.median([r["curve"][str(ends[-1])] for r in rows])) if ends else None, end_step=ends[-1] if ends else None,
             rise=None if early is None else float(np.median([r["curve"][str(ends[-1])] for r in rows]) - median_at(rows, early)),
-            rise_from=early, n_above_end=sum(r["curve"][str(ends[-1])] >= LEVEL for r in rows) if ends else None,
+            rise_from=early, acc_at=[median_at(rows, T) for T in BUDGETS], n_above_end=sum(r["curve"][str(ends[-1])] >= LEVEL for r in rows) if ends else None,
             gpu_hours=rows[0]["seconds"] / 3600)
 
     # Boundary at budget T. Known at T: the long-run fractions (if observed that far), and step-5 fractions
@@ -178,6 +178,11 @@ def tables(res, fits, md):
                       f"{'never' if not np.isfinite(q['law']) else fmt_t(q['law'])} | {fmt_a(q['acc5'])} | {fmt_a(q['acc1m'])} | "
                       f"{fmt_a(q['acc_end'])} | {q['n_above_end']}/{q['n']} | "
                       f"{'–' if q['rise'] is None else f'{q['rise']:+.3f} since step {q['rise_from']:,}'} |")
+        # The same medians at every budget: whether accuracy below the boundary is still climbing or has levelled off.
+        md += ["", "Median test accuracy at each budget (– = not trained that far yet; a batch that stopped early keeps its last value):", "",
+               "| fraction | " + " | ".join(f"{T:,}" for T in BUDGETS) + " |", "|---" * (len(BUDGETS) + 1) + "|"]
+        for f in R["fracs"]:
+            md.append(f"| {f:.4f} | " + " | ".join(fmt_a(a) for a in R["per_frac"][f]["acc_at"]) + " |")
         md += ["", "Boundary (fraction at which the median test accuracy reaches 0.95, interpolated between the two fractions in brackets):", "",
                "| budget | boundary | between |", "|---|---|---|"]
         for T, b in R["boundary"].items():
