@@ -583,6 +583,39 @@ the neighbour-to-neighbour slopes show a gradual change, not a break at one p. O
 setting and cross-entropy only: the review's other tests (squared error, initialization scale, shrinking the
 data under a grokked network) were not run.
 
+### Step 5 follow-up: the boundary after millions of steps (started 2026-11-24)
+
+Finding 6 left open where the boundary ends up: at step 5's budgets, runs just below it were still gaining test
+accuracy. This follow-up continues the fractions nearest the boundary 7–20 times longer, with step 5's masks and
+inits (so each run is a step-5 run continued), stopping a batch 20,000 steps after its last run has grokked.
+`scaling.py --steps ... --patience 20000 --log_every 500 --resume`; `analyze_long.py`; output `runs/orcd_step5/long`.
+The jobs checkpoint every 10,000 steps (`--resume`), because the longest need more than one 6-hour cluster job and
+some run on a partition that preempts.
+
+What the delay law fitted in step 5 says about each of them, written down before the runs (t95 = A (f − f_c)^(−γ)
+with step 5's f_c, γ and A; "never" = the fraction is below the fitted f_c):
+
+| p | width | budget here | train fraction | at the end of step 5 (median test accuracy) | step-5 law's median t95 |
+|---|---|---|---|---|---|
+| 31 | 512 | 3,000,000 | 0.4039 | 0.56 at 300k | never |
+| | | | 0.4315 | 0.86 | never |
+| | | | 0.4544 | 0.96, 49 of 64 runs grokked | 65,000 (measured median 86,000) |
+| 97 | 512 | 3,000,000 | 0.1600 | not run | never |
+| | | | 0.1740 | not run | never |
+| | | | 0.1866 | 0.04 at 300k | never |
+| | | | 0.1993 | 0.34 | 4,600,000 |
+| | | | 0.2046 | not run | 990,000 |
+| | | | 0.2099 | 0.79 | 443,000 |
+| | | | 0.2205 | 0.96, 12 of 16 runs grokked | 170,000 (measured median 252,000) |
+| 197 | 1,040 | 1,500,000 | 0.1265 | 0.00 at 150k | never |
+| | | | 0.1400 | 0.08 | 926,000 |
+| 401 | 2,117 | 1,000,000 | 0.1009 | 0.00 at 150k | 783,000 |
+| | | | 0.1111 | 0.73 | 176,000 |
+
+If the law and its f_c are right, the fractions marked "never" stay below 0.95 and the others grok near the listed
+times. If the boundary keeps creeping (finding 6), fractions below the fitted f_c grok too, and the ones above it
+later than listed.
+
 ## Step 6: how many frequencies does the network use?
 
 The ideal logits are a sum over frequencies, z(a, b, c) = Σ_k α_k cos(2πk(a + b − c)/p). With all α_k equal
