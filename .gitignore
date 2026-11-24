@@ -9,3 +9,5 @@ kaggle/
 *.snaps.pt
 # step 5: per-step logs of the p sweep (~0.5 GB); runs.json there has the per-run numbers
 runs/orcd_step5/scaling/p*_w*_f*.npz
+# step 5 follow-up: per-step logs of the long runs; long_runs.json there has each run's curve
+runs/orcd_step5/long/p*_w*_f*.npz

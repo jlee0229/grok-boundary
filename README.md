@@ -12,7 +12,7 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 | 1. Numerics audit | Does float32 softmax collapse change whether/when the p=97 MLP groks, depending on weight decay and Adam eps? Which loss/dtype should later steps use? | done: use `margin32`, eps 1e-8 (see "Step 1 results") |
 | 2. Locate the boundary | Where is P(grok) ≈ 0.5 as a function of train fraction, and does it move with the step budget? | done: sharp boundary following a delay law, f_c ≈ 0.19 (see "Step 2 results") |
 | 3. Crossed variance decomposition | How much outcome variance comes from the split, the init, their interaction, and numerics (thread count, device, one-bit flips)? | done: spread is 95% deterministic, mostly mask-x-init, and very sensitive to single training pairs (see "Step 3 results") |
-| 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): done: per-neuron periodicity at step 500 already predicts t95 (R² 0.33), 0.59 by step 3,000; about 35% of the spread is a deterministic deviation that changes with any single training pair (see "Step 4 results"); follow-up: that deviation is set in the first few hundred steps, and early weights recover up to 29% of it (see "Step 4 follow-up") |
+| 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): done: per-neuron periodicity at step 500 already predicts t95 (R² 0.33), 0.59 by step 3,000; about 35% of the spread is a deterministic deviation that changes with any single training pair (see "Step 4 results"); follow-up: that deviation is set in the first few hundred steps, and early weights recover up to 29% of it (see "Step 4 follow-up"); 12 richer sets of early features recover no more (see "Step 4 follow-up, part C") |
 | 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | done: no single power law. The fitted critical fraction falls like p^-0.7 to p^-0.8 below p = 97 and like p^-1/2 (about 1.9/√p) from p = 97 to 401; a boundary at a fixed step budget is that plus a budget-dependent offset, so its exponent ranges from −0.15 to −0.8 with budget, p and width (see "Step 5 results") |
 | 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | done: not in this network. ReLU networks keep every frequency under AdamW and under SGD with L2 up to p = 127; just after grokking at p = 401 they use most of them, unevenly (73–88% of 200 above a tenth of the strongest, for width ∝ p); a quadratic network under SGD with L2 keeps a minority (8–30 for p = 31–401) (see "Step 6") |
 
@@ -36,13 +36,16 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   `analyze_early.py` and `analyze_pairs.py`: step 4 summaries.
 - `step4b.py`: step 4 follow-up (replays of the pair-removal batches with every copy's early weights; pairs
   removed at later steps). `analyze_step4b.py`: its summary.
+  `analyze_step4c.py`: richer early features tried on those copies (no new training).
 - `scaling.py`: step 5, the step-2 sweep at any p and width. `scaling_pilot.py` walks down a ladder of
   fractions with 2 x 2 runs to find where grokking takes 1,000-20,000 steps; `plan_scaling.py` turns that
   into the fractions of the full sweep; `scaling_sweep.py` runs several fractions inside one GPU job;
   `analyze_scaling.py`: step 5 summary. `bench.py` times a training step for a list of sizes.
+  `analyze_long.py`: step 5 follow-up, the same fractions trained to millions of steps (`scaling.py --resume`).
 - `analyze_freq.py`: step 6, how many frequencies a trained network uses (from saved final weights).
   `freq.py`: ReLU against quadratic activation, AdamW against SGD with an L2 penalty; `analyze_freq2.py`:
   its summary. `analyze_freq_p.py`: the same measures on step 5's networks, against p and width.
+  `analyze_freq_time.py`: the same measures at saved steps of one run, to follow them over training time.
 - `kaggle_launch.py`: packs one experiment's code into a private Kaggle notebook (T4 x2, internet off) with a
   small job scheduler, and pushes it (`KAGGLE_USERNAME=<you> python kaggle_launch.py --experiment boundary --push`).
 - `slurm/job.sh`: one GPU job on a Slurm cluster (`sbatch ... slurm/job.sh scaling.py --p 197 --frac 0.15`);
@@ -416,6 +419,45 @@ What this adds. The scrambled third of the spread is decided almost at once: a c
 after the first few hundred steps no longer reshuffles the run, and by step 3,000 early weights already carry
 about 30% of it. Neither the pair, nor the time, nor the init alone determines the effect; the prediction
 problem for that part is to read it off the early trajectory, which periodicity does only partly.
+
+### Step 4 follow-up, part C: richer early features (2026-11-24)
+
+`analyze_step4c.py`; full tables `runs/orcd_step4b/SUMMARY_features.md`. No new training: the weights of the 404
+copies and of the 256 grid runs at steps 500–3,000.
+
+Per-neuron periodicity reads under a third of the scrambled part. Is that the limit of what early weights hold,
+or only of that set of features? Four more families were tried, each unchanged when neurons are reordered and
+none naming particular frequencies: (A) per-frequency progress: for each of the 48 frequencies, how many neurons
+have committed to it and how strongly, summarized by quantiles over frequencies (the idea: grokking waits for the
+slowest frequency); (B) the function's spectrum: the share of logit variance on the ideal terms and how even the
+amplitudes α_k are; (C) growth: the change of the features between snapshots, and all snapshots used jointly;
+(D) how well each neuron's phases line up. The rule for "better" was fixed first: a higher R² than the baseline in
+each of the four cells, with a paired-bootstrap interval above zero.
+
+R² of ln t95 at snapshot step 3,000 (model fit on the 256 grid runs):
+
+| features | across unrelated runs | between one-pair neighbours |
+|---|---|---|
+| baseline: per-neuron periodicity (34 features) | 0.59 | 0.29 |
+| A alone / with baseline | 0.43 / 0.58 | 0.07 / 0.29 |
+| B alone / with baseline | 0.28 / 0.58 | 0.00 / 0.29 |
+| D alone / with baseline | 0.49 / 0.60 | 0.07 / 0.29 |
+| baseline with its growth since step 2,000 | 0.61 | 0.24 |
+| baseline at all four snapshots | 0.55 | 0.24 |
+| everything at step 3,000 | 0.58 | 0.29 |
+
+7. **Nothing beats per-neuron periodicity for the scrambled part**: 0 of 96 comparisons (12 feature sets, 4
+   snapshot steps, 2 ways of fitting) pass the rule. The largest gains are +0.007 and +0.009, well inside the
+   scatter between cells (the baseline itself is 0.20, 0.36, 0.35 and 0.26 in the four cells at step 3,000).
+8. **The new features see the shared part, not the scrambled part.** Alone they reach 0.28–0.49 across
+   unrelated runs but at most 0.11 between neighbours, and they add nothing to the baseline in either.
+9. **More features make it worse**: adding growth, or all snapshots jointly, lowers the neighbour R² at step
+   3,000 by 0.03–0.08.
+10. **The gap to what is knowable is large.** A one-float-step nudge at step 300–3,000 changes later grokking
+    time so little that 96–99% of the differences between neighbours are in principle readable from the weights
+    at that step; these features read 29%. The information is in the weights (training is deterministic), but
+    not in any summary over neurons and frequencies tried here. The single most informative feature stays the
+    median neuron's top-frequency share (Spearman −0.38 between neighbours at step 3,000).
 
 ## Step 5: how the boundary moves with p
 
