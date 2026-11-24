@@ -27,7 +27,11 @@ Optional per-replica perturbations ("forks"), keys in a replica's dict:
                        would have at the smaller fraction f. The test set is unchanged.
   base                 index of the unperturbed twin in the same batch (same mask, init, settings).
                        Just before the perturbation, the largest difference between the two is
-                       recorded in meta["fork_check"]; it should be exactly 0.
+                       recorded in meta["fork_check"]. It was exactly 0 in every batch at width 512. It is
+                       not guaranteed: at p = 197 and width 1,040 on an L40S, replicas with the same seeds
+                       matched exactly only when their batch positions were a multiple of 4 apart, and the
+                       others had drifted apart by step 50,000. Check the recorded value before calling a
+                       copy "identical until the perturbation".
 
 Optional weight snapshots (`snapshot_steps`): the weights of every replica at those steps (before that
 step's update, i.e. after that many updates), saved as float16 to <out_path>.snaps.pt; with
@@ -250,9 +254,12 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
     if resume:
         if os.path.exists(out_path + ".ckpt.pt"):
             ck = _load_checkpoint(out_path, cfg, replicas, model, opt, stopper)
-            if ck["D"] is not None:                # the training set as the forks so far have left it
+            # Checkpoints written before forks could be resumed have no "D" or "fork_check" entry. That is
+            # fine for a batch without forks (its training set never changes), and an error for one with.
+            assert "D" in ck or not has_forks, "this checkpoint predates fork support and cannot resume a batch with forks"
+            if ck.get("D") is not None:            # the training set as the forks so far have left it
                 D.update({k: v.to(device) for k, v in ck["D"].items()})
-            meta["fork_check"] = ck["fork_check"]
+            meta["fork_check"] = ck.get("fork_check", meta["fork_check"])
             start, snaps, t_before = ck["step"], ck["snaps"], ck["seconds"]
             steps_logged, logs = list(ck["steps_logged"]), {k: list(v) for k, v in ck["logs"].items()}
             meta["nonfinite_loss_at_log_step"] = ck["nonfinite"]

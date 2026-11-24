@@ -270,6 +270,40 @@ def test_resume_continues_exactly_where_an_interrupted_batch_stopped(tmp_path, m
     assert not (tmp_path / "resumed.ckpt.pt").exists()        # removed once the batch is complete
 
 
+def test_resume_reads_a_checkpoint_written_before_forks_were_saved(tmp_path, monkeypatch):
+    # Older checkpoints have no "D" (the training set after forks) and no "fork_check" entry. A batch without
+    # forks must still continue from one. (A long run on the cluster started under the older code and its
+    # follow-on job, running the newer code, died with KeyError 'D'.)
+    import grokpred.train as T
+    cfg = dict(p=11, width=16, frac=0.5, steps=600, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    reps = [dict(init_seed=s, mask_seed=s, lr=1e-3, wd=1.0, eps=1e-8) for s in range(4)]
+    kw = dict(device="cpu", log_every=50, save_every=100, verbose=False)
+    a, b = str(tmp_path / "straight"), str(tmp_path / "resumed")
+    train_batch(cfg, reps, a, **kw)
+
+    real_evaluate, n_logs = T.evaluate, {"n": 0}
+
+    def evaluate_then_die(model, D):
+        n_logs["n"] += 1
+        if n_logs["n"] == 8:                     # the 8th log is step 350; the last checkpoint is step 300
+            raise KeyboardInterrupt
+        return real_evaluate(model, D)
+
+    monkeypatch.setattr(T, "evaluate", evaluate_then_die)
+    with pytest.raises(KeyboardInterrupt):
+        train_batch(cfg, reps, b, resume=True, **kw)
+    monkeypatch.setattr(T, "evaluate", real_evaluate)
+    ck = torch.load(b + ".ckpt.pt", weights_only=False)
+    del ck["D"], ck["fork_check"]                # what the older code wrote
+    torch.save(ck, b + ".ckpt.pt")
+    meta_b = train_batch(cfg, reps, b, resume=True, **kw)
+
+    assert meta_b["resumed_at"] == [300] and meta_b["fork_check"] == []
+    A, B = np.load(a + ".npz"), np.load(b + ".npz")
+    for k in A.files:
+        assert np.array_equal(A[k], B[k]), k
+
+
 def test_shrink_keeps_the_first_pairs_and_survives_a_resume(tmp_path, monkeypatch):
     # Replica 0 is the base run. Replicas 1 and 2 have their training set cut to its first 20 pairs, one
     # before and one after the step the batch is killed at. Until its cut each copy must equal the base

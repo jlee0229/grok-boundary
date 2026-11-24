@@ -88,14 +88,29 @@ def fmt_a(x):
 
 # ---------- per sweep ----------
 
-def boundary(known, T):
+def two_way(rows, T):
+    """Split the between-run variance of test accuracy at step T into mask, init and the rest (their
+    interaction plus anything else), as shares. rows: one fraction's runs, a full masks x inits grid."""
+    masks, inits = sorted({r["mask"] for r in rows}), sorted({r["init"] for r in rows})
+    A = np.full((len(masks), len(inits)), np.nan)
+    for r in rows:
+        A[masks.index(r["mask"]), inits.index(r["init"])] = r["curve"][str(T)]
+    total = ((A - A.mean()) ** 2).sum()
+    if np.isnan(A).any() or total < 1e-12:
+        return None
+    by_mask = len(inits) * ((A.mean(1) - A.mean()) ** 2).sum() / total
+    by_init = len(masks) * ((A.mean(0) - A.mean()) ** 2).sum() / total
+    return float(by_mask), float(by_init), float(1 - by_mask - by_init)
+
+
+def boundary(known, T, level=LEVEL):
     """known: {fraction: median test accuracy at T, or None if unknown}. The boundary at T is between the
-    smallest fraction `hi` at or above 0.95 (with every larger known fraction above it too) and the next
-    fraction below it, by linear interpolation in the median accuracy. None if they do not bracket 0.95."""
+    smallest fraction `hi` at or above `level` (with every larger known fraction above it too) and the next
+    fraction below it, by linear interpolation in the median accuracy. None if they do not bracket the level."""
     fracs = sorted(known)
     hi = None
     for f in reversed(fracs):
-        if known[f] is not None and known[f] >= LEVEL:
+        if known[f] is not None and known[f] >= level:
             hi = f
         else:
             break
@@ -104,7 +119,7 @@ def boundary(known, T):
     lo = fracs[fracs.index(hi) - 1]
     if known[lo] is None:
         return None
-    return lo + (LEVEL - known[lo]) / (known[hi] - known[lo]) * (hi - lo), lo, hi
+    return lo + (level - known[lo]) / (known[hi] - known[lo]) * (hi - lo), lo, hi
 
 
 def analyze_sweep(long_rows, step5_rows, fit):
@@ -130,18 +145,24 @@ def analyze_sweep(long_rows, step5_rows, fit):
             acc_end=float(np.median([r["curve"][str(ends[-1])] for r in rows])) if ends else None, end_step=ends[-1] if ends else None,
             rise=None if early is None else float(np.median([r["curve"][str(ends[-1])] for r in rows]) - median_at(rows, early)),
             rise_from=early, acc_at=[median_at(rows, T) for T in BUDGETS], n_above_end=sum(r["curve"][str(ends[-1])] >= LEVEL for r in rows) if ends else None,
-            gpu_hours=rows[0]["seconds"] / 3600)
+            stopped=rows[0]["stopped_early_at"], gpu_hours=rows[0]["seconds"] / 3600)
+        if ends:                                    # the spread between runs at the end, and whether single runs still move
+            last = np.array([r["curve"][str(ends[-1])] for r in rows])
+            out["per_frac"][f].update(
+                acc_lo=float(last.min()), acc_hi=float(last.max()), acc_sd=float(last.std()), split=two_way(rows, ends[-1]),
+                max_run_change=None if early is None else float(np.abs(last - np.array([r["curve"][str(early)] for r in rows])).max()))
 
     # Boundary at budget T. Known at T: the long-run fractions (if observed that far), and step-5 fractions
     # above them in which every run had grokked (taken to stay above 0.95).
     s5_fracs = sorted({r["frac"] for r in step5_rows})
     s5_grokked = {f: float(np.median([r["final_test"] for r in step5_rows if r["frac"] == f])) for f in s5_fracs
                   if all(r["t95"] is not None for r in step5_rows if r["frac"] == f) and f > fracs[-1]}
-    out["boundary"] = {}
+    out["boundary"], out["boundary_half"] = {}, {}
     for T in BUDGETS:
         known = {f: median_at(by_f[f], T) for f in fracs}
         known.update({f: (a if T >= budget5 else None) for f, a in s5_grokked.items()})
         out["boundary"][T] = boundary(known, T)
+        out["boundary_half"][T] = boundary(known, T, 0.5)       # the same with "test accuracy 0.5" as the line
 
     # Refit the delay law with the long runs in: step 5's runs, with the long runs replacing the step-5 runs
     # at the same fraction, over every fraction where all runs have now grokked.
@@ -173,7 +194,8 @@ def tables(res, fits, md):
             span = "–" if not np.isfinite(q["t95_lo"]) else f"{fmt_t(q['median_t95'])} ({fmt_t(q['t95_lo'])}–{fmt_t(q['t95_hi']) if np.isfinite(q['t95_hi']) else 'not yet'})"
             if np.isfinite(q["t95_lo"]) and not np.isfinite(q["median_t95"]):
                 span = f"not yet ({fmt_t(q['t95_lo'])}–not yet)"
-            md.append(f"| {f:.4f} | {q['n']} | {q['observed_to']:,}{'' if q['complete'] else ' so far'} | {q['grok5']}/{q['n']} | "
+            to = f"{q['stopped']:,} (stopped: all grokked)" if q["stopped"] else f"{q['observed_to']:,}{'' if q['complete'] else ' so far'}"
+            md.append(f"| {f:.4f} | {q['n']} | {to} | {q['grok5']}/{q['n']} | "
                       f"{'–' if q['grok1m'] is None else str(q['grok1m']) + '/' + str(q['n'])} | {q['grok_end']}/{q['n']} | {span} | "
                       f"{'never' if not np.isfinite(q['law']) else fmt_t(q['law'])} | {fmt_a(q['acc5'])} | {fmt_a(q['acc1m'])} | "
                       f"{fmt_a(q['acc_end'])} | {q['n_above_end']}/{q['n']} | "
@@ -183,11 +205,25 @@ def tables(res, fits, md):
                "| fraction | " + " | ".join(f"{T:,}" for T in BUDGETS) + " |", "|---" * (len(BUDGETS) + 1) + "|"]
         for f in R["fracs"]:
             md.append(f"| {f:.4f} | " + " | ".join(fmt_a(a) for a in R["per_frac"][f]["acc_at"]) + " |")
-        md += ["", "Boundary (fraction at which the median test accuracy reaches 0.95, interpolated between the two fractions in brackets):", "",
-               "| budget | boundary | between |", "|---|---|---|"]
+        md += ["", "Spread between runs at the end, split into mask, init and the rest (two-way, over the masks x inits grid), and the largest "
+               "change in any single run's test accuracy over the last third of training:", "",
+               "| fraction | lowest | median | highest | sd | from the mask | from the init | rest | largest single-run change over the last third |",
+               "|---" * 9 + "|"]
+        for f in R["fracs"]:
+            q = R["per_frac"][f]
+            if q.get("acc_sd") is None:
+                continue
+            sp = "– | – | –" if q["split"] is None else " | ".join(f"{100 * x:.0f}%" for x in q["split"])
+            md.append(f"| {f:.4f} | {q['acc_lo']:.3f} | {fmt_a(q['acc_end'])} | {q['acc_hi']:.3f} | {q['acc_sd']:.3f} | {sp} | "
+                      f"{'–' if q['max_run_change'] is None else f'{q['max_run_change']:.4f}'} |")
+        md += ["", "Boundary: the fraction at which the median test accuracy reaches 0.95, interpolated between two neighbouring fractions; "
+               "and the same for a line at 0.5:", "",
+               "| budget | boundary (0.95) | between | boundary (0.5) | between |", "|---|---|---|---|---|"]
+        cell = lambda b: "– | –" if b is None else f"{b[0]:.4f} | {b[1]:.4f} and {b[2]:.4f}"
         for T, b in R["boundary"].items():
-            if b is not None:
-                md.append(f"| {T:,} | {b[0]:.4f} | {b[1]:.4f} and {b[2]:.4f} |")
+            h = R["boundary_half"][T]
+            if b is not None or h is not None:
+                md.append(f"| {T:,} | {cell(b)} | {cell(h)} |")
         if "refit" in R:
             md += ["", f"Delay law refitted with the long runs (fractions added to the fit: {', '.join(f'{f:.4f}' for f in R['new_fit_fracs'])}): "
                    f"f_c = {R['refit']['fc']:.4f}, γ = {R['refit']['gamma']:.2f} (rms {R['refit']['rms']:.3f} in ln t95). "
@@ -234,7 +270,7 @@ def main(run_dir, step5_dir):
     n_batches = len({(r["p"], r["width"], r["frac"]) for r in rows})
     hours = sum({(r["p"], r["width"], r["frac"]): r["seconds"] for r in rows}.values()) / 3600
     md = ["# Step 5 follow-up: the boundary after millions of steps", "",
-          f"{len(rows)} runs in {n_batches} batches, {hours:.1f} GPU-hours. Same masks and inits as step 5, trained 7–20 times longer. "
+          f"{len(rows)} runs in {n_batches} batches, {hours:.1f} hours of batch run time (several batches share one GPU, so fewer GPU-hours). Same masks and inits as step 5, trained 7–20 times longer. "
           "\"Grokked\" = test accuracy reached 0.95 at some logged step (logs every 500 steps). A batch stops 20,000 steps after its "
           "last run grokked. \"Step-5 law's t95\" is the grokking time predicted by the delay law fitted in step 5, before these runs.", ""]
     tables(res, fits, md)
