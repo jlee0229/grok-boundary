@@ -13,7 +13,7 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 | 2. Locate the boundary | Where is P(grok) ≈ 0.5 as a function of train fraction, and does it move with the step budget? | done: sharp boundary following a delay law, f_c ≈ 0.19 (see "Step 2 results"); the law holds up to about 100,000 steps, and after millions of steps the boundary is at 0.219, not at f_c (see "Step 5 follow-up results") |
 | 3. Crossed variance decomposition | How much outcome variance comes from the split, the init, their interaction, and numerics (thread count, device, one-bit flips)? | done: spread is 95% deterministic, mostly mask-x-init, and very sensitive to single training pairs (see "Step 3 results") |
 | 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): done: per-neuron periodicity at step 500 already predicts t95 (R² 0.33), 0.59 by step 3,000; about 35% of the spread is a deterministic deviation that changes with any single training pair (see "Step 4 results"); follow-up: that deviation is set in the first few hundred steps, and early weights recover up to 29% of it (see "Step 4 follow-up"); 12 richer sets of early features recover no more (see "Step 4 follow-up, part C") |
-| 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | done: no single power law. The fitted critical fraction falls like p^-0.7 to p^-0.8 below p = 97 and like p^-1/2 (about 1.9/√p) from p = 97 to 401; a boundary at a fixed step budget is that plus a budget-dependent offset, so its exponent ranges from −0.15 to −0.8 with budget, p and width (see "Step 5 results"); follow-up: trained for millions of steps, runs below the boundary stop at a partial test accuracy and the boundary stops moving, above the fitted critical fraction, while a network that has already grokked keeps generalizing on much less data. The two boundaries scale differently: what a fresh network needs falls like p^-1/2 (about 2.2/√p), what a grokked network can keep falls about like ln p / p (3.5·ln p / p over p = 31–197), so the gap between them widens with p (see "Step 5 follow-up results"); follow-up 2: a stuck network sits at a fixed point of AdamW, a poor one of an objective that has better ones on the same training pairs, and the fresh-network boundary depends on weight decay: 0.219 of the pairs at weight decay 1, about 0.198 at 0.3 for p = 97 (see "Step 5 follow-up 2") |
+| 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | done: no single power law. The fitted critical fraction falls like p^-0.7 to p^-0.8 below p = 97 and like p^-1/2 (about 1.9/√p) from p = 97 to 401; a boundary at a fixed step budget is that plus a budget-dependent offset, so its exponent ranges from −0.15 to −0.8 with budget, p and width (see "Step 5 results"); follow-up: trained for millions of steps, runs below the boundary stop at a partial test accuracy and the boundary stops moving, above the fitted critical fraction, while a network that has already grokked keeps generalizing on much less data. The two boundaries scale differently: what a fresh network needs falls like p^-1/2 (about 2.2/√p), what a grokked network can keep falls about like ln p / p (3.5·ln p / p over p = 31–197; at p = 401 an unfinished run has it at 0.054 so far, where that line gives 0.052), so the gap between them widens with p (see "Step 5 follow-up results"); follow-up 2: a stuck network sits at a fixed point of AdamW, a poor one of an objective that has better ones on the same training pairs, and the fresh-network boundary depends on weight decay: 0.219 of the pairs at weight decay 1, about 0.198 at 0.3 for p = 97 (see "Step 5 follow-up 2") |
 | 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | done: not in this network. ReLU networks end up using every frequency they have neurons for, under AdamW (p = 31–401; at large p the last ones take 50,000–100,000 steps after grokking) and under SGD with L2 (p ≤ 97); with 2.6 neurons per frequency they stop at about four fifths; a quadratic network under SGD with L2 keeps a minority (8–30 for p = 31–401) (see "Step 6") |
 
 ## Code
@@ -696,6 +696,7 @@ result moves with p:
 | 31 | 512 | 16 (4 x 4) | 0.5956 | 30,000 | 11, from 0.4544 down to 0.16 | 500,000 |
 | 97 | 512 | 8 (2 x 4) | 0.2955 | 100,000 | 9, from 0.2099 down to 0.08 | 1,000,000 |
 | 197 | 1,040 | 4 (2 x 2) | 0.2389 | 50,000 | 7, from 0.14 down to 0.056 | 200,000 |
+| 401 (added 2026-11-27) | 2,117 | 2 (2 x 1) | 0.1865 | 50,000 | 7, from 0.085 down to 0.033 | 30,000 so far |
 
 Each network and its cut copies train side by side in one batch from the same seeds. At p = 31 and 97 every copy
 is bit-identical to its uncut twin until the cut (largest weight difference 0). At p = 197 it is not: only copies
@@ -703,7 +704,7 @@ whose positions in the batch are a multiple of 4 apart match exactly, and the ot
 to 0.98 in a single weight by step 50,000. The cause was not tracked down (presumably rounding that depends on
 the position in the batch, grown over 50,000 steps the way step 3's one-bit changes grow). So at p = 197 each
 (mask, init) gives four slightly different grokked networks, all at test accuracy 1.000 before the cut, and not
-one network cut seven ways.
+one network cut seven ways. The same holds at p = 401 (largest difference 0.88).
 
 ### Step 5 follow-up results (2026-11-24)
 
@@ -815,6 +816,8 @@ and the weights are not in the repo.
     and 0.01 at 0.08. The review read Varma et al.'s critical dataset size as about 0.08–0.16 at p = 113.
 
 **The same at other p.** Long runs at p = 31, 197 and 401, ungrokking at p = 31 and 197 (designs above).
+Ungrokking at p = 401 was added on 2026-11-27 and is not finished: its row is marked "so far" and described
+after finding 15.
 "Finding" is the fraction at which from-scratch runs end at the line, "keeping" the fraction down to which
 networks that grokked on more data stay at it; both are interpolated between the two fractions in brackets.
 
@@ -823,7 +826,7 @@ networks that grokked on more data stay at it; both are interpolated between the
 | 31 | 512 | 3,000,000 | 0.452 (0.4315–0.4544) | below 0.404 | 500,000 | 0.399 (0.37–0.4039) | 0.311 | 0.88 |
 | 97 | 512 | 3,000,000 | 0.219 (0.2099–0.2205) | 0.200 | 1,000,000 | 0.160 (0.14–0.16) | 0.121 | 0.73 |
 | 197 | 1,040 | 1,500,000 | 0.154 (0.14–0.155) | 0.136 | 200,000 | 0.094 (0.084–0.098) | 0.071 | 0.61 |
-| 401 | 2,117 | 1,000,000 | 0.111 or lower (0.1009–0.1111) | 0.103 or lower | not run | – | – | – |
+| 401 | 2,117 | 1,000,000 | 0.111 or lower (0.1009–0.1111) | 0.103 or lower | 30,000 so far | 0.054 so far (0.047–0.054) | 0.042 so far | about 0.49 |
 
 12. **Partial end states appear at every p, and large p takes longer to reach them.** p = 31: the three
     fractions end at 0.567, 0.863 and 0.959, and no median moves by more than 0.001 after step 1,000,000.
@@ -860,6 +863,37 @@ networks that grokked on more data stay at it; both are interpolated between the
     +0.90 to +1.00 at p = 97 and +0.98 to +1.00 at p = 197), while the diagonal share still does (+0.73 to +0.93).
     So finding 6's run-by-run link to the neuron count holds at p = 97 and 197, not at p = 31.
 
+**Ungrokking at p = 401 (added 2026-11-27, not finished).** Two networks (2 training sets x 1 init, width
+2,117) were trained on 0.1865 of the pairs, where both are at test accuracy 1.000 by step 25,000, and cut at
+step 50,000 to seven fractions (`shrink.py --p 401 --width 0 --from_frac 0.1865 --to 0.085 0.072 0.062 0.054
+0.047 0.040 0.033 --at 50000`). The job was paused 30,000 steps after the cut, to give way to other jobs on the
+same cluster account. Median test accuracy of the two copies per fraction:
+
+| fraction after the cut | +3,000 steps | +10,000 | +30,000 |
+|---|---|---|---|
+| 0.085 | 1.000 | 1.000 | 1.000 |
+| 0.072 | 1.000 | 1.000 | 1.000 |
+| 0.062 | 1.000 | 0.999 | 0.997 |
+| 0.054 | 1.000 | 0.987 | 0.950 |
+| 0.047 | 0.994 | 0.905 | 0.751 |
+| 0.040 | 0.953 | 0.662 | 0.406 |
+| 0.033 | 0.798 | 0.306 | 0.068 |
+
+So far the keeping boundary is at 0.054 for the 0.95 line (about 8,680 of 160,801 pairs) and 0.042 for the 0.5
+line. The copies at 0.054 and below were still falling when the job was paused, so the boundary will end
+somewhat higher. At the other p the boundary 30,000 steps after the cut was 0.4% (p = 31), 0.5% (p = 97) and
+1.6% (p = 197) below where it ended; if p = 401 behaves like p = 197, it ends near 0.055. That is a guess.
+
+Against finding 13: the line through p = 31–197, 3.5·ln p / p, gives 0.052 at p = 401, and the power law
+through the same three, p^-0.78, gives 0.054. The value so far is 3% above the first and 1% above the second,
+inside the 3% that the interpolation alone leaves open. fraction·p / ln p is 3.61 (3.60, 3.39 and 3.52 at the
+smaller p), and the slope between p = 197 and 401 is −0.79 (−0.80 and −0.74 before). So doubling p again
+confirms the steep scaling of the keeping boundary and still does not separate ln p / p from a plain power
+law. Against finding 14: the keeping boundary is about 0.49 of the finding boundary at p = 401 (0.88, 0.73 and
+0.61 at p = 31, 97 and 197), so the range between the two keeps widening. Both numbers in that ratio are
+unfinished: the finding boundary is "0.111 or lower" (finding 12) and the keeping boundary "0.054 or
+somewhat higher". Two networks, one starting fraction, one cut time.
+
 What this changes.
 
 - *Step 2's and step 5's f_c is not a threshold of the training process.* It is where a power law through the
@@ -886,7 +920,8 @@ decay 1, full batch): whether a larger learning rate, minibatch noise or another
 network continue was not tried here (it is the subject of follow-up 2 below). The ungrokking runs start from one fraction and one cut time per p. At p = 197
 they ran 200,000 steps after the cut, with 4 networks whose copies were not bit-identical before the cut (design
 note above), and the lowest fractions were still drifting by about 0.01 per 100,000 steps at the end. At p = 401
-ungrokking was not run and the long runs just below the boundary had not settled. The statements about scaling
+ungrokking has 2 networks and 30,000 steps after the cut so far (not finished), and the long runs just below the
+boundary had not settled. The statements about scaling
 rest on three or four values of p under two width rules (512 units at p = 31 and 97, width proportional to p
 above), and every boundary is a linear interpolation between two fractions 5–17% apart. Squared-error loss and
 the initialization scale, the review's other two knobs, were not run.
@@ -1232,8 +1267,10 @@ fractions (192, 500,000 steps), the second stage back to the original settings (
 decay 0.3 continued for 1,000,000 steps (16), bound only / strength only (32, 300,000 steps), and more weight
 decay values at four fractions (176, 500,000 steps). 8.7 GPU-hours by the scheduler's records, counting
 attempts that were requeued; the first estimate was 5 for the 12 conditions alone. Fresh networks at weight
-decay 0.3: 112 (16 at each of seven fractions, up to 2,000,000 steps), about 4.5 GPU-hours. Running at the
-time of writing: ungrokking at p = 401. One job was
+decay 0.3: 112 (16 at each of seven fractions, up to 2,000,000 steps), about 4.5 GPU-hours of computing (7.1
+in the scheduler's records: it was unreachable when the last job finished and closed it two and a half hours
+later). Ungrokking at p = 401 (16 networks: 2 never cut and 14 cut copies): 4.6 GPU-hours for the first
+80,000 steps, at 5.3 steps per second; paused there, to be stopped at 150,000. One job was
 cancelled after three minutes because CUDA did not start on its node and training had fallen back to the CPU;
 `pick_device` in `grokpred/train.py` now raises in that case instead of falling back.
 

@@ -56,6 +56,22 @@ At +1,000,000 steps the median of the cut copies crosses 0.95 at fraction 0.1597
 
 At +200,000 steps the median of the cut copies crosses 0.95 at fraction 0.0944 (between 0.0840 and 0.0980) and 0.5 at fraction 0.0712 (between 0.0700 and 0.0840).
 
+## p = 401, width 2,117: grokked at fraction 0.1865, cut at step 50,000
+
+2 (mask, init) pairs; trained to step 80,000 so far (30,000 steps after the cut). Largest weight difference between a copy and its base run just before the cut: 0.8757116198539734. Base runs (never cut): test accuracy 1.000 at the cut, 1.000 at the end.
+
+| fraction after the cut | copies | test acc before the cut | +1,000 | +3,000 | +10,000 | +30,000 | copies ≥ 0.95 at +30,000 | from scratch at this fraction, same total steps | (step) |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.0850 | 2 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 2/2 | – | – |
+| 0.0720 | 2 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 2/2 | – | – |
+| 0.0620 | 2 | 1.000 | 1.000 | 1.000 | 0.999 | 0.997 | 2/2 | – | – |
+| 0.0540 | 2 | 1.000 | 1.000 | 1.000 | 0.987 | 0.950 | 1/2 | – | – |
+| 0.0470 | 2 | 1.000 | 1.000 | 0.994 | 0.905 | 0.751 | 0/2 | – | – |
+| 0.0400 | 2 | 1.000 | 1.000 | 0.953 | 0.662 | 0.406 | 0/2 | – | – |
+| 0.0330 | 2 | 1.000 | 0.997 | 0.798 | 0.306 | 0.068 | 0/2 | – | – |
+
+At +30,000 steps the median of the cut copies crosses 0.95 at fraction 0.0540 (between 0.0470 and 0.0540) and 0.5 at fraction 0.0419 (between 0.0400 and 0.0470).
+
 ## Both boundaries against p
 
 "Finding" = the fraction at which from-scratch runs end at the level (analyze_long.py, at the longest budget run at that p). "Keeping" = the fraction down to which networks that grokked on more data stay at the level after a cut (above). – = not run, or the level is not bracketed by two fractions.
@@ -65,7 +81,7 @@ At +200,000 steps the median of the cut copies crosses 0.95 at fraction 0.0944 (
 | 31 | 512 | 3,000,000 | 0.4522 | – | 500,000 | 0.3987 | 0.3105 | 0.88 |
 | 97 | 512 | 3,000,000 | 0.2187 | 0.1996 | 1,000,000 | 0.1597 | 0.1208 | 0.73 |
 | 197 | 1,040 | 1,500,000 | 0.1539 | 0.1358 | 200,000 | 0.0944 | 0.0712 | 0.61 |
-| 401 | 2,117 | 1,000,000 | 0.1105 | 0.1029 | – | – | – | – |
+| 401 | 2,117 | 1,000,000 | 0.1105 | 0.1029 | 30,000 so far | 0.0540 | 0.0419 | 0.49 |
 
 Slope of ln fraction against ln p between neighbouring p, then over every p that has the measure, with each candidate scaling's rms miss in ln fraction at its best constant (0.03 is about 3%):
 
@@ -73,6 +89,6 @@ Slope of ln fraction against ln p between neighbouring p, then over every p that
 |---|---|---|---|---|---|---|---|---|---|---|
 | finding, 0.95 | 31, 97, 197, 401 | -0.64, -0.50, -0.47 | -0.55 | 0.523 | 0.210 | 0.064 | 0.225 | 0.117 | 0.426 | p^-1/2 (c = 2.26) |
 | finding, 0.5 | 97, 197, 401 | -0.54, -0.39 | -0.47 | 0.272 | 0.081 | 0.032 | 0.201 | 0.119 | 0.310 | p^-1/2 (c = 1.98) |
-| keeping, 0.95 | 31, 97, 197 | -0.80, -0.74 | -0.78 | 0.595 | 0.341 | 0.215 | 0.025 | 0.088 | 0.167 | ln p / p (c = 3.5) |
-| keeping, 0.5 | 31, 97, 197 | -0.83, -0.75 | -0.80 | 0.609 | 0.356 | 0.229 | 0.037 | 0.103 | 0.154 | ln p / p (c = 2.67) |
+| keeping, 0.95 | 31, 97, 197, 401 | -0.80, -0.74, -0.79 | -0.78 | 0.736 | 0.421 | 0.264 | 0.026 | 0.107 | 0.209 | ln p / p (c = 3.53) |
+| keeping, 0.5 | 31, 97, 197, 401 | -0.83, -0.75, -0.75 | -0.78 | 0.740 | 0.425 | 0.268 | 0.038 | 0.111 | 0.207 | ln p / p (c = 2.7) |
 

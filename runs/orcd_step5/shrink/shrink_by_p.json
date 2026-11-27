@@ -38,9 +38,9 @@
   "budget": 1000000,
   "find95": 0.11052436913606804,
   "find50": 0.10292918107656414,
-  "keep95": null,
-  "keep50": null,
-  "after": null,
-  "complete": null
+  "keep95": 0.053983680120330904,
+  "keep50": 0.04190295303570911,
+  "after": 30000,
+  "complete": false
  }
 ]
