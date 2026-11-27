@@ -13,7 +13,7 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 | 2. Locate the boundary | Where is P(grok) ≈ 0.5 as a function of train fraction, and does it move with the step budget? | done: sharp boundary following a delay law, f_c ≈ 0.19 (see "Step 2 results"); the law holds up to about 100,000 steps, and after millions of steps the boundary is at 0.219, not at f_c (see "Step 5 follow-up results") |
 | 3. Crossed variance decomposition | How much outcome variance comes from the split, the init, their interaction, and numerics (thread count, device, one-bit flips)? | done: spread is 95% deterministic, mostly mask-x-init, and very sensitive to single training pairs (see "Step 3 results") |
 | 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): done: per-neuron periodicity at step 500 already predicts t95 (R² 0.33), 0.59 by step 3,000; about 35% of the spread is a deterministic deviation that changes with any single training pair (see "Step 4 results"); follow-up: that deviation is set in the first few hundred steps, and early weights recover up to 29% of it (see "Step 4 follow-up"); 12 richer sets of early features recover no more (see "Step 4 follow-up, part C") |
-| 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | done: no single power law. The fitted critical fraction falls like p^-0.7 to p^-0.8 below p = 97 and like p^-1/2 (about 1.9/√p) from p = 97 to 401; a boundary at a fixed step budget is that plus a budget-dependent offset, so its exponent ranges from −0.15 to −0.8 with budget, p and width (see "Step 5 results"); follow-up: trained for millions of steps, runs below the boundary stop at a partial test accuracy and the boundary stops moving, above the fitted critical fraction, while a network that has already grokked keeps generalizing on much less data. The two boundaries scale differently: what a fresh network needs falls like p^-1/2 (about 2.2/√p), what a grokked network can keep falls about like ln p / p (3.5·ln p / p over p = 31–197), so the gap between them widens with p (see "Step 5 follow-up results") |
+| 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | done: no single power law. The fitted critical fraction falls like p^-0.7 to p^-0.8 below p = 97 and like p^-1/2 (about 1.9/√p) from p = 97 to 401; a boundary at a fixed step budget is that plus a budget-dependent offset, so its exponent ranges from −0.15 to −0.8 with budget, p and width (see "Step 5 results"); follow-up: trained for millions of steps, runs below the boundary stop at a partial test accuracy and the boundary stops moving, above the fitted critical fraction, while a network that has already grokked keeps generalizing on much less data. The two boundaries scale differently: what a fresh network needs falls like p^-1/2 (about 2.2/√p), what a grokked network can keep falls about like ln p / p (3.5·ln p / p over p = 31–197), so the gap between them widens with p (see "Step 5 follow-up results"); follow-up 2: a stuck network sits at a fixed point of AdamW, a poor one of an objective that has better ones on the same training pairs, and the fresh-network boundary depends on weight decay: 0.219 of the pairs at weight decay 1, about 0.198 at 0.3 for p = 97 (see "Step 5 follow-up 2") |
 | 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | done: not in this network. ReLU networks end up using every frequency they have neurons for, under AdamW (p = 31–401; at large p the last ones take 50,000–100,000 steps after grokking) and under SGD with L2 (p ≤ 97); with 2.6 neurons per frequency they stop at about four fifths; a quadratic network under SGD with L2 keeps a minority (8–30 for p = 31–401) (see "Step 6") |
 
 ## Code
@@ -1149,6 +1149,52 @@ Fraction 0.1866, the same:
     at every one of these points and the loss is about 8% of J, so nearly all of the difference is the price
     of the weights.
 
+**Does the boundary itself move? Networks trained from scratch at weight decay 0.3.** Everything above starts
+from a network that was already stuck. Here the long runs' networks are trained from scratch with weight decay
+0.3 instead of 1 (`scaling_sweep.py ... -- --wd 0.3`): the same 4 training sets x 4 inits at seven fractions,
+up to 2,000,000 steps, stopping once all 16 networks of a fraction had held 0.95 for 20,000 steps. "End" is the
+median test accuracy at the last step run (`analyze_wd.py` writes `runs/orcd_step5/wd/SUMMARY_wd.md`):
+
+| train fraction | weight decay 0.3: reached 0.95 | end (lowest–highest) | median step to 0.95 | steps run | weight decay 1: reached 0.95 | end |
+|---|---|---|---|---|---|---|
+| 0.2205 | 16 of 16 | 0.980 (0.962–0.989) | 181,500 | 220,500 | 16 of 16 | 0.972 |
+| 0.2099 | 16 of 16 | 0.970 (0.957–0.976) | 306,000 | 365,500 | 0 of 16 | 0.843 |
+| 0.1993 | 16 of 16 | 0.965 (0.951–0.981) | 701,500 | 952,000 | 0 of 16 | 0.490 |
+| 0.1866 | 0 of 16 | 0.800 (0.716–0.850) | – | 2,000,000 | 0 of 16 | 0.064 |
+| 0.174 | 0 of 16 | 0.214 (0.139–0.400) | – | 2,000,000 | 0 of 16 | 0.001 |
+| 0.16 | 0 of 16 | 0.003 (0.001–0.011) | – | 2,000,000 | 0 of 16 | 0.000 |
+| 0.14 | 0 of 16 | 0.000 (0.000–0.000) | – | 2,000,000 | not run | – |
+
+The weight decay 1 columns are the long runs: 3,000,000 steps, except 0.2205, which stopped at 465,500 once all
+16 had grokked.
+
+29. **The fresh-network boundary moves with weight decay: 0.2187 of the pairs at weight decay 1, between 0.1866
+    and 0.1993 at 0.3.** At 0.2099 and 0.1993, where no network reached 0.95 in 3,000,000 steps at weight decay
+    1, all 16 do at weight decay 0.3, after a median of 306,000 and 701,500 steps. The usual interpolation of
+    the median end accuracy puts the crossing of 0.95 at 0.198. That is 0.02 of the pairs lower (about 195 of
+    9,409), a third of the way from 0.2187 to the 0.16 that a network which has already grokked can keep at
+    weight decay 1. At 0.1866 no network reaches 0.95 in 2,000,000 steps. The median there is 0.504 after
+    500,000 steps, 0.728 after 1,000,000, 0.780 after 1,500,000 and 0.800 at the end: each further 500,000
+    steps adds less than half of what the one before did (0.224, 0.052, 0.020). The runs were stopped before
+    the curve was flat, so 0.198 is an upper limit for the boundary at unlimited steps, and at this rate of
+    slowing 0.1866 would level off well short of 0.95. 0.174 does the same lower down (0.049, 0.156, 0.194,
+    0.214). At 0.16 and 0.14 nothing happens (0.003 and 0.000): weight decay 0.3 does not bring a fresh network
+    down to the fractions that a grokked network keeps.
+
+    Starting fresh and starting stuck lead to about the same place. Eight of these networks at 0.1866 were
+    first trained to a standstill at weight decay 1 and then continued at 0.3 (findings 20 and 26). After
+    500,000 steps at weight decay 0.3 they were ahead of the same eight trained at 0.3 from the start (0.654
+    against 0.507); after 1,500,000 the two are level (0.783, lowest 0.716, highest 0.820, against 0.782,
+    0.714–0.838). The fresh ones end at 0.807 after 2,000,000. At 0.1993 both routes take every network past
+    0.95. So the 3,000,000 steps spent at the poor fixed point leave no lasting mark here, neither a handicap
+    nor a lasting head start: how far weight decay 0.3 takes a network depends on the train fraction and little
+    on whether the network was stuck first.
+
+    Just above the old boundary the lower weight decay is also faster: at 0.2205 the median step to 0.95 is
+    181,500 against 252,708 at weight decay 1, earlier in 15 of the 16 networks. A likely reason is that 0.2205
+    is next to the boundary at weight decay 1, where grokking takes longest, and well above it at 0.3; these
+    runs do not test that.
+
 **What this changes.**
 
 - Below the fresh-network boundary, training does not stall for lack of time. It ends at a stationary point of
@@ -1159,13 +1205,14 @@ Fraction 0.1866, the same:
   between the two boundaries the failure is one of search, not of what the objective prefers.
 - Where the search ends up depends on the shape of AdamW's built-in penalty: the cap 1 / wd on single weights
   (findings 20, 21, 24). That makes the fresh-network boundary a property of the optimizer settings and not
-  only of p and the train fraction. Step 5's boundaries were all measured at weight decay 1.
+  only of p and the train fraction, and it does move: 0.2187 of the pairs at weight decay 1, about 0.198 at
+  0.3 (finding 29). Step 5's boundaries were all measured at weight decay 1.
 - A detour through noise or another setting, then back, leaves a network at a lower stationary point than the
   one it started from in every case tried (finding 27). The stuck state is not a deep trap, but none of the
   detours reached 0.95 under the original settings.
 
-**Limits.** One p (97), one width (512), 8 networks per fraction and condition (4 training sets x 2 inits),
-and only two fractions for the full set of conditions. Adam's running averages were restarted from zero at
+**Limits.** One p (97), one width (512), 8 networks per fraction and condition (4 training sets x 2 inits;
+16 for the fresh networks of finding 29), and only two fractions for the full set of conditions. Adam's running averages were restarted from zero at
 every stage (the controls show no effect of that). 500,000 steps were not enough for the conditions that
 moved: weight decay 0.3 and the minibatch conditions were still rising, and the 0.1866 networks still are
 after 1,500,000 steps. The fixed-point condition is exact only for full-batch training; it was checked on the
@@ -1174,16 +1221,19 @@ AdamW descends" is shown for a settled step (tests/test_stationary.py), not prov
 compares stationary points only under one setting of weight decay and eps; it says nothing across settings.
 Findings 23 and 24 say what changes when a network leaves the stuck state, not why a fresh network arrives
 there. Finding 25 compares weight decay values at a fixed step count, and lower weight decay also slows
-every weight's decay, so its levels are lower limits for the low values. Not finished at the time of writing:
-fresh networks at weight decay 0.3 (does the boundary itself move?). Not run: other p, and whether the cut
-boundary depends on weight decay.
+every weight's decay, so its levels are lower limits for the low values. Finding 29 is one other weight decay
+value at one p, and the two fractions just below its boundary were still rising when the 2,000,000 steps ran
+out: it shows that the boundary moves, not where it ends up at unlimited steps, nor how it depends on weight
+decay in general. Not run: fresh networks at weight decay below 0.3, other p, and whether the cut boundary
+depends on weight decay.
 
 **Runs.** 528 continued networks, all finished, all on the cluster's L40S GPUs: the 12 conditions at two
 fractions (192, 500,000 steps), the second stage back to the original settings (112, 300,000 steps), weight
 decay 0.3 continued for 1,000,000 steps (16), bound only / strength only (32, 300,000 steps), and more weight
 decay values at four fractions (176, 500,000 steps). 8.7 GPU-hours by the scheduler's records, counting
-attempts that were requeued; the first estimate was 5 for the 12 conditions alone. Running at the time of
-writing: fresh networks at weight decay 0.3 for seven fractions, and ungrokking at p = 401. One job was
+attempts that were requeued; the first estimate was 5 for the 12 conditions alone. Fresh networks at weight
+decay 0.3: 112 (16 at each of seven fractions, up to 2,000,000 steps), about 4.5 GPU-hours. Running at the
+time of writing: ungrokking at p = 401. One job was
 cancelled after three minutes because CUDA did not start on its node and training had fallen back to the CPU;
 `pick_device` in `grokpred/train.py` now raises in that case instead of falling back.
 

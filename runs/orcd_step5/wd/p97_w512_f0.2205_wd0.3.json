@@ -1,0 +1,148 @@
+{
+ "cfg": {
+  "p": 97,
+  "width": 512,
+  "frac": 0.2205,
+  "steps": 2000000,
+  "betas": [
+   0.9,
+   0.98
+  ],
+  "init_scale": 1.0,
+  "experiment": "scaling",
+  "loss": "margin",
+  "dtype": "float32",
+  "n_masks": 4,
+  "n_inits": 4
+ },
+ "replicas": [
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 2,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  },
+  {
+   "init_seed": 3,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08
+  }
+ ],
+ "device": "cuda",
+ "device_name": "NVIDIA L40S",
+ "torch": "2.15.0+cu132",
+ "threads": 8,
+ "tf32": false,
+ "seconds": 1458.1,
+ "nonfinite_loss_at_log_step": null,
+ "complete": true,
+ "stop_rule": {
+  "threshold": 0.95,
+  "patience": 20000
+ },
+ "stopped_early_at": 220500,
+ "fork_check": [],
+ "resumed_at": [],
+ "snapshot_replicas": null
+}
