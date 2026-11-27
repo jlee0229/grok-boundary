@@ -4,37 +4,61 @@ Networks that stopped at a partial test accuracy in the long runs, trained furth
 
 ## p = 97, width 512, train fraction 0.16 _wd
 
-8 stuck networks (numbers 0 1 4 5 8 9 12 13 of the long run), each continued for 70,000 steps (**still running**: numbers are as of this step). Medians over the networks; "up" / "down" = networks ending more than 0.02 above / below their start.
+8 stuck networks (numbers 0 1 4 5 8 9 12 13 of the long run), each continued for 500,000 steps. Medians over the networks; "up" / "down" = networks ending more than 0.02 above / below their start.
 
 Check: test accuracy at step 0 differs from the last log of the run the networks came from by at most 0.0e+00.
 
-| condition | start | +1,000 | +10,000 | end (+70,000) | end, lowest – highest | at or above 0.95 | up | down | lowest training accuracy on the way | training loss at end (x 1e-6) | weight norm at end | change over the last fifth |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| control | 0.000 | 0.000 | 0.000 | **0.000** | 0.000 – 0.000 | 0 of 8 | 0 | 0 | 1.000 | 7.76 | 117.9 | +0.000 |
-| wd 0.1 | 0.000 | 0.000 | 0.000 | **0.000** | 0.000 – 0.002 | 0 of 8 | 0 | 0 | 1.000 | 0.49 | 126.7 | +0.000 |
-| wd 0.2 | 0.000 | 0.000 | 0.000 | **0.000** | 0.000 – 0.002 | 0 of 8 | 0 | 0 | 1.000 | 1.03 | 123.9 | +0.000 |
-| wd 0.3 | 0.000 | 0.000 | 0.000 | **0.000** | 0.000 – 0.001 | 0 of 8 | 0 | 0 | 1.000 | 1.61 | 122.3 | +0.000 |
-| wd 0.5 | 0.000 | 0.000 | 0.000 | **0.000** | 0.000 – 0.000 | 0 of 8 | 0 | 0 | 1.000 | 2.96 | 120.4 | +0.000 |
-| wd 0.7 | 0.000 | 0.000 | 0.000 | **0.000** | 0.000 – 0.000 | 0 of 8 | 0 | 0 | 1.000 | 4.59 | 119.2 | +0.000 |
+| condition | start | +1,000 | +10,000 | +100,000 | end (+500,000) | end, lowest – highest | at or above 0.95 | up | down | lowest training accuracy on the way | training loss at end (x 1e-6) | weight norm at end | change over the last fifth |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| control | 0.000 | 0.000 | 0.000 | 0.000 | **0.000** | 0.000 – 0.000 | 0 of 8 | 0 | 0 | 1.000 | 7.76 | 117.9 | +0.000 |
+| wd 0.1 | 0.000 | 0.000 | 0.000 | 0.000 | **0.001** | 0.000 – 0.005 | 0 of 8 | 0 | 0 | 1.000 | 0.49 | 126.0 | +0.000 |
+| wd 0.2 | 0.000 | 0.000 | 0.000 | 0.000 | **0.001** | 0.000 – 0.003 | 0 of 8 | 0 | 0 | 1.000 | 1.01 | 123.0 | +0.000 |
+| wd 0.3 | 0.000 | 0.000 | 0.000 | 0.000 | **0.000** | 0.000 – 0.001 | 0 of 8 | 0 | 0 | 1.000 | 1.59 | 121.4 | +0.000 |
+| wd 0.5 | 0.000 | 0.000 | 0.000 | 0.000 | **0.000** | 0.000 – 0.001 | 0 of 8 | 0 | 0 | 1.000 | 2.93 | 119.8 | +0.000 |
+| wd 0.7 | 0.000 | 0.000 | 0.000 | 0.000 | **0.000** | 0.000 – 0.000 | 0 of 8 | 0 | 0 | 1.000 | 4.56 | 118.8 | +0.000 |
 
 At the start: training loss 7.76 x 1e-6, weight norm 117.9 (medians).
 
+Frequency use at the end (medians; 512 neurons). Single-frequency neurons: input and output weights all on one frequency. Diagonal share: the part of the logits that depends on a + b only.
+
+| condition | single-frequency neurons | diagonal share | test accuracy |
+|---|---|---|---|
+| (the networks at the start) | 38 | 0.01 | 0.000 |
+| control | 38 | 0.01 | 0.000 |
+| wd 0.1 | 44 | 0.03 | 0.001 |
+| wd 0.2 | 50 | 0.03 | 0.001 |
+| wd 0.3 | 55 | 0.03 | 0.000 |
+| wd 0.5 | 52 | 0.02 | 0.000 |
+| wd 0.7 | 45 | 0.02 | 0.000 |
+
 ## p = 97, width 512, train fraction 0.174 _wd
 
-8 stuck networks (numbers 0 1 4 5 8 9 12 13 of the long run), each continued for 60,000 steps (**still running**: numbers are as of this step). Medians over the networks; "up" / "down" = networks ending more than 0.02 above / below their start.
+8 stuck networks (numbers 0 1 4 5 8 9 12 13 of the long run), each continued for 500,000 steps. Medians over the networks; "up" / "down" = networks ending more than 0.02 above / below their start.
 
 Check: test accuracy at step 0 differs from the last log of the run the networks came from by at most 0.0e+00.
 
-| condition | start | +1,000 | +10,000 | end (+60,000) | end, lowest – highest | at or above 0.95 | up | down | lowest training accuracy on the way | training loss at end (x 1e-6) | weight norm at end | change over the last fifth |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| control | 0.002 | 0.002 | 0.002 | **0.002** | 0.000 – 0.008 | 0 of 8 | 0 | 0 | 1.000 | 7.91 | 118.6 | +0.000 |
-| wd 0.1 | 0.002 | 0.002 | 0.007 | **0.049** | 0.012 – 0.121 | 0 of 8 | 7 | 0 | 1.000 | 0.49 | 126.8 | +0.008 |
-| wd 0.2 | 0.002 | 0.002 | 0.011 | **0.046** | 0.010 – 0.114 | 0 of 8 | 7 | 0 | 1.000 | 1.03 | 124.0 | +0.004 |
-| wd 0.3 | 0.002 | 0.002 | 0.012 | **0.032** | 0.007 – 0.085 | 0 of 8 | 6 | 0 | 1.000 | 1.62 | 122.5 | +0.001 |
-| wd 0.5 | 0.002 | 0.002 | 0.009 | **0.014** | 0.004 – 0.038 | 0 of 8 | 1 | 0 | 1.000 | 2.99 | 120.7 | +0.000 |
-| wd 0.7 | 0.002 | 0.002 | 0.005 | **0.006** | 0.002 – 0.017 | 0 of 8 | 0 | 0 | 1.000 | 4.65 | 119.7 | +0.000 |
+| condition | start | +1,000 | +10,000 | +100,000 | end (+500,000) | end, lowest – highest | at or above 0.95 | up | down | lowest training accuracy on the way | training loss at end (x 1e-6) | weight norm at end | change over the last fifth |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| control | 0.002 | 0.002 | 0.002 | 0.002 | **0.002** | 0.000 – 0.008 | 0 of 8 | 0 | 0 | 1.000 | 7.91 | 118.6 | +0.000 |
+| wd 0.1 | 0.002 | 0.002 | 0.007 | 0.067 | **0.157** | 0.062 – 0.279 | 0 of 8 | 8 | 0 | 1.000 | 0.48 | 125.5 | +0.024 |
+| wd 0.2 | 0.002 | 0.002 | 0.011 | 0.055 | **0.152** | 0.058 – 0.254 | 0 of 8 | 8 | 0 | 1.000 | 1.00 | 122.5 | +0.016 |
+| wd 0.3 | 0.002 | 0.002 | 0.012 | 0.039 | **0.102** | 0.045 – 0.207 | 0 of 8 | 8 | 0 | 1.000 | 1.58 | 121.1 | +0.011 |
+| wd 0.5 | 0.002 | 0.002 | 0.009 | 0.017 | **0.038** | 0.017 – 0.078 | 0 of 8 | 7 | 0 | 1.000 | 2.92 | 119.7 | +0.004 |
+| wd 0.7 | 0.002 | 0.002 | 0.005 | 0.007 | **0.012** | 0.003 – 0.022 | 0 of 8 | 0 | 0 | 1.000 | 4.59 | 119.0 | +0.000 |
 
 At the start: training loss 7.91 x 1e-6, weight norm 118.6 (medians).
+
+Frequency use at the end (medians; 512 neurons). Single-frequency neurons: input and output weights all on one frequency. Diagonal share: the part of the logits that depends on a + b only.
+
+| condition | single-frequency neurons | diagonal share | test accuracy |
+|---|---|---|---|
+| (the networks at the start) | 93 | 0.03 | 0.002 |
+| control | 93 | 0.03 | 0.002 |
+| wd 0.1 | 110 | 0.08 | 0.157 |
+| wd 0.2 | 121 | 0.08 | 0.152 |
+| wd 0.3 | 121 | 0.08 | 0.102 |
+| wd 0.5 | 116 | 0.06 | 0.038 |
+| wd 0.7 | 110 | 0.05 | 0.012 |
 
 ## p = 97, width 512, train fraction 0.1866
 
@@ -150,19 +174,30 @@ Frequency use at the end (medians; 512 neurons). Single-frequency neurons: input
 
 ## p = 97, width 512, train fraction 0.1866 _wd
 
-8 stuck networks (numbers 0 1 4 5 8 9 12 13 of the long run), each continued for 110,000 steps (**still running**: numbers are as of this step). Medians over the networks; "up" / "down" = networks ending more than 0.02 above / below their start.
+8 stuck networks (numbers 0 1 4 5 8 9 12 13 of the long run), each continued for 500,000 steps. Medians over the networks; "up" / "down" = networks ending more than 0.02 above / below their start.
 
 Check: test accuracy at step 0 differs from the last log of the run the networks came from by at most 0.0e+00.
 
-| condition | start | +1,000 | +10,000 | +100,000 | end (+110,000) | end, lowest – highest | at or above 0.95 | up | down | lowest training accuracy on the way | training loss at end (x 1e-6) | weight norm at end | change over the last fifth |
+| condition | start | +1,000 | +10,000 | +100,000 | end (+500,000) | end, lowest – highest | at or above 0.95 | up | down | lowest training accuracy on the way | training loss at end (x 1e-6) | weight norm at end | change over the last fifth |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| wd 0.1 | 0.066 | 0.079 | 0.180 | 0.526 | **0.536** | 0.356 – 0.690 | 0 of 8 | 8 | 0 | 1.000 | 0.48 | 125.8 | +0.024 |
-| wd 0.2 | 0.066 | 0.085 | 0.231 | 0.490 | **0.497** | 0.324 – 0.664 | 0 of 8 | 8 | 0 | 1.000 | 1.01 | 123.1 | +0.016 |
-| wd 0.5 | 0.066 | 0.087 | 0.201 | 0.279 | **0.288** | 0.161 – 0.456 | 0 of 8 | 8 | 0 | 1.000 | 2.94 | 120.0 | +0.016 |
-| wd 0.7 | 0.066 | 0.081 | 0.135 | 0.153 | **0.156** | 0.072 – 0.304 | 0 of 8 | 8 | 0 | 1.000 | 4.61 | 119.2 | +0.004 |
-| wd 2 | 0.066 | 0.021 | 0.013 | 0.015 | **0.015** | 0.004 – 0.047 | 0 of 8 | 0 | 7 | 1.000 | 34.00 | 116.2 | -0.000 |
+| wd 0.1 | 0.066 | 0.079 | 0.180 | 0.526 | **0.707** | 0.590 – 0.801 | 0 of 8 | 8 | 0 | 1.000 | 0.47 | 124.6 | +0.034 |
+| wd 0.2 | 0.066 | 0.085 | 0.231 | 0.490 | **0.725** | 0.597 – 0.804 | 0 of 8 | 8 | 0 | 1.000 | 0.97 | 121.5 | +0.036 |
+| wd 0.5 | 0.066 | 0.087 | 0.201 | 0.279 | **0.446** | 0.309 – 0.631 | 0 of 8 | 8 | 0 | 1.000 | 2.87 | 119.0 | +0.020 |
+| wd 0.7 | 0.066 | 0.081 | 0.135 | 0.153 | **0.214** | 0.117 – 0.414 | 0 of 8 | 8 | 0 | 1.000 | 4.55 | 118.7 | +0.012 |
+| wd 2 | 0.066 | 0.021 | 0.013 | 0.015 | **0.015** | 0.004 – 0.046 | 0 of 8 | 0 | 7 | 1.000 | 33.97 | 116.2 | +0.000 |
 
 At the start: training loss 7.87 x 1e-6, weight norm 118.4 (medians).
+
+Frequency use at the end (medians; 512 neurons). Single-frequency neurons: input and output weights all on one frequency. Diagonal share: the part of the logits that depends on a + b only.
+
+| condition | single-frequency neurons | diagonal share | test accuracy |
+|---|---|---|---|
+| (the networks at the start) | 152 | 0.07 | 0.066 |
+| wd 0.1 | 176 | 0.16 | 0.707 |
+| wd 0.2 | 194 | 0.16 | 0.725 |
+| wd 0.5 | 184 | 0.12 | 0.446 |
+| wd 0.7 | 168 | 0.10 | 0.214 |
+| wd 2 | 158 | 0.05 | 0.015 |
 
 ## p = 97, width 512, train fraction 0.1993
 
@@ -278,18 +313,29 @@ Frequency use at the end (medians; 512 neurons). Single-frequency neurons: input
 
 ## p = 97, width 512, train fraction 0.1993 _wd
 
-8 stuck networks (numbers 0 1 4 5 8 9 12 13 of the long run), each continued for 100,000 steps (**still running**: numbers are as of this step). Medians over the networks; "up" / "down" = networks ending more than 0.02 above / below their start.
+8 stuck networks (numbers 0 1 4 5 8 9 12 13 of the long run), each continued for 500,000 steps. Medians over the networks; "up" / "down" = networks ending more than 0.02 above / below their start.
 
 Check: test accuracy at step 0 differs from the last log of the run the networks came from by at most 0.0e+00.
 
-| condition | start | +1,000 | +10,000 | end (+100,000) | end, lowest – highest | at or above 0.95 | up | down | lowest training accuracy on the way | training loss at end (x 1e-6) | weight norm at end | change over the last fifth |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| wd 0.1 | 0.466 | 0.507 | 0.680 | **0.900** | 0.846 – 0.946 | 0 of 8 | 8 | 0 | 1.000 | 0.47 | 124.9 | +0.009 |
-| wd 0.2 | 0.466 | 0.519 | 0.733 | **0.893** | 0.831 – 0.940 | 0 of 8 | 8 | 0 | 1.000 | 0.98 | 122.3 | +0.005 |
-| wd 0.5 | 0.466 | 0.527 | 0.712 | **0.792** | 0.679 – 0.866 | 0 of 8 | 8 | 0 | 1.000 | 2.87 | 119.2 | +0.009 |
-| wd 0.7 | 0.466 | 0.512 | 0.623 | **0.671** | 0.547 – 0.785 | 0 of 8 | 8 | 0 | 1.000 | 4.50 | 118.4 | +0.004 |
-| wd 2 | 0.466 | 0.223 | 0.157 | **0.165** | 0.096 – 0.323 | 0 of 8 | 0 | 8 | 1.000 | 33.50 | 115.9 | +0.001 |
+| condition | start | +1,000 | +10,000 | +100,000 | end (+500,000) | end, lowest – highest | at or above 0.95 | up | down | lowest training accuracy on the way | training loss at end (x 1e-6) | weight norm at end | change over the last fifth |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| wd 0.1 | 0.466 | 0.507 | 0.680 | 0.900 | **0.954** | 0.940 – 0.973 | 7 of 8 | 8 | 0 | 1.000 | 0.46 | 123.9 | +0.010 |
+| wd 0.2 | 0.466 | 0.519 | 0.733 | 0.893 | **0.957** | 0.948 – 0.978 | 7 of 8 | 8 | 0 | 1.000 | 0.96 | 121.1 | +0.008 |
+| wd 0.5 | 0.466 | 0.527 | 0.712 | 0.792 | **0.875** | 0.858 – 0.929 | 0 of 8 | 8 | 0 | 1.000 | 2.81 | 118.4 | +0.012 |
+| wd 0.7 | 0.466 | 0.512 | 0.623 | 0.671 | **0.737** | 0.671 – 0.857 | 0 of 8 | 8 | 0 | 1.000 | 4.45 | 118.0 | +0.008 |
+| wd 2 | 0.466 | 0.223 | 0.157 | 0.165 | **0.174** | 0.102 – 0.328 | 0 of 8 | 0 | 8 | 1.000 | 33.38 | 115.9 | +0.000 |
 
 At the start: training loss 7.70 x 1e-6, weight norm 117.7 (medians).
+
+Frequency use at the end (medians; 512 neurons). Single-frequency neurons: input and output weights all on one frequency. Diagonal share: the part of the logits that depends on a + b only.
+
+| condition | single-frequency neurons | diagonal share | test accuracy |
+|---|---|---|---|
+| (the networks at the start) | 214 | 0.13 | 0.466 |
+| wd 0.1 | 243 | 0.24 | 0.954 |
+| wd 0.2 | 256 | 0.25 | 0.957 |
+| wd 0.5 | 250 | 0.20 | 0.875 |
+| wd 0.7 | 233 | 0.17 | 0.737 |
+| wd 2 | 220 | 0.09 | 0.174 |
 
 Figures: unstick_p97_f0.1600_wd.png, unstick_p97_f0.1740_wd.png, unstick_p97_f0.1866.png, unstick_p97_f0.1866_back.png, unstick_p97_f0.1866_more.png, unstick_p97_f0.1866_shape.png, unstick_p97_f0.1866_wd.png, unstick_p97_f0.1993.png, unstick_p97_f0.1993_back.png, unstick_p97_f0.1993_more.png, unstick_p97_f0.1993_shape.png, unstick_p97_f0.1993_wd.png

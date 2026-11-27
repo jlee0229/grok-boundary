@@ -664,12 +664,14 @@
  "torch": "2.15.0+cu132",
  "threads": 8,
  "tf32": false,
- "seconds": 703.9,
+ "seconds": 5604.3,
  "nonfinite_loss_at_log_step": null,
- "complete": false,
+ "complete": true,
  "stop_rule": null,
  "stopped_early_at": null,
  "fork_check": [],
- "resumed_at": [],
+ "resumed_at": [
+  60000
+ ],
  "snapshot_replicas": null
 }

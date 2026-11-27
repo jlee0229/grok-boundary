@@ -54,6 +54,8 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   that kind under the original settings. `analyze_unstick.py`: its summary.
   `analyze_stationary.py`: checks that a stuck network sits at a fixed point of full-batch AdamW, and compares
   the objective those fixed points belong to between stuck and cut networks.
+  `analyze_wd.py`: networks trained from scratch at another weight decay (`scaling_sweep.py ... -- --wd 0.3`),
+  beside the long runs at weight decay 1.
 - `analyze_freq.py`: step 6, how many frequencies a trained network uses (from saved final weights).
   `freq.py`: ReLU against quadratic activation, AdamW against SGD with an L2 penalty; `analyze_freq2.py`:
   its summary. `analyze_freq_p.py`: the same measures on step 5's networks, against p and width.
@@ -1056,14 +1058,33 @@ infinite.
     (a hundred times weaker penalty, same bound: little change) this says the stuck state is held by the
     extra price AdamW puts on weights near 1 / wd, which at weight decay 1 falls on the heavy single-frequency
     neurons (1.42 times an L2 penalty; 1.11 times under bound only).
-25. **The effect of weight decay is graded** (interim: 60,000 to 70,000 of 500,000 steps for the values other
-    than 0.3, 1 and 3, queued to finish; all values compared at the same step). Median test accuracy 68,000
-    steps after the change, for weight decay 0.1, 0.2, 0.3, 0.5, 0.7, 1, 2, 3: at fraction 0.1993, 0.882,
-    0.882, 0.858, 0.773, 0.654, 0.466 (unchanged), 0.163, 0.082; at 0.1866, 0.482, 0.466, 0.398, 0.249,
-    0.147, 0.066 (unchanged), 0.015, 0.007. Every step down in weight decay helps until about 0.2, below
-    which it makes no difference. Further below the boundary little moves: at 0.174 (stuck at 0.002) the best
-    is 0.049, and at 0.16, the lowest fraction at which a cut network still generalizes, every value leaves
-    test accuracy at 0.000.
+25. **The effect of weight decay is graded, and it fades out below the fresh-network boundary.** Median test
+    accuracy of the 8 stuck networks 500,000 steps after the change ("–" = not run):
+
+    | train fraction | wd 0.1 | 0.2 | 0.3 | 0.5 | 0.7 | 1 (unchanged) | 2 | 3 |
+    |---|---|---|---|---|---|---|---|---|
+    | 0.1993 | 0.954 | 0.957 | 0.943 | 0.875 | 0.737 | 0.466 | 0.174 | 0.083 |
+    | 0.1866 | 0.707 | 0.725 | 0.654 | 0.446 | 0.214 | 0.066 | 0.015 | 0.007 |
+    | 0.174 | 0.157 | 0.152 | 0.102 | 0.038 | 0.012 | 0.002 | – | – |
+    | 0.16 | 0.001 | 0.001 | 0.000 | 0.000 | 0.000 | 0.000 | – | – |
+
+    Every step down in weight decay helps until 0.2; 0.1 is no better than 0.2. At 0.1993, 7 of 8 networks are
+    at or above 0.95 under 0.1 and under 0.2 (3 of 8 under 0.3 at this step count, 8 of 8 after 1,500,000:
+    finding 26). These are not resting levels: at the two higher fractions every value below 1 was still
+    rising at the end (by 0.008 to 0.012 over the last 100,000 steps at 0.1993, by 0.012 to 0.036 at 0.1866),
+    and so were the low values at 0.174 (by up to 0.024). The further below the boundary, the less moves. At 0.16, the lowest fraction at which a cut network still
+    generalizes, no weight decay lifts test accuracy off 0.000 in 500,000 steps, although the weights do
+    shift the same way there (share of squared weight in single-frequency neurons 0.11 → 0.24).
+
+    Across the whole table, test accuracy follows that share (finding 23). Over the 224 end states (four
+    fractions, every weight decay value, 8 networks each) the rank correlation between the share of squared
+    weight in single-frequency neurons and test accuracy is 0.99 (0.99, 0.99, 1.00 and 0.89 inside the four
+    fractions, top row to bottom), and cells with the same share have similar test accuracy whichever
+    fraction and weight decay produced them: share 0.44 goes with 0.066 (fraction 0.1866, weight decay 1) and
+    0.083 (0.1993, weight decay 3), 0.36 with 0.015 and 0.012, 0.53 and 0.54 with 0.214 and 0.157, 0.76 and
+    0.77 with 0.71 to 0.73 and 0.875, 0.85 and above with 0.94 and above (the table of both is in
+    `runs/orcd_step5/unstick/SUMMARY_stationary.md`). This is a description, not a cause: both numbers measure
+    how much of the network is the single-frequency solution.
 26. **Given longer, weight decay 0.3 takes every network at 0.1993 past 0.95, and none at 0.1866.** The networks
     were continued under weight decay 0.3 for another 1,000,000 steps (1,500,000 in all). At 0.1993: median
     0.971, lowest 0.959, highest 0.980, levelling off below 1 (0.001 over the last 200,000 steps). At 0.1866:
@@ -1152,16 +1173,17 @@ output weights, and on the input weights only in the median because of the ReLU 
 AdamW descends" is shown for a settled step (tests/test_stationary.py), not proved for a whole trajectory. J
 compares stationary points only under one setting of weight decay and eps; it says nothing across settings.
 Findings 23 and 24 say what changes when a network leaves the stuck state, not why a fresh network arrives
-there. Finding 25 is from unfinished runs. Not run: fresh networks at weight decay 0.3 (does the
-boundary itself move?), other p, and whether the cut boundary depends on weight decay.
+there. Finding 25 compares weight decay values at a fixed step count, and lower weight decay also slows
+every weight's decay, so its levels are lower limits for the low values. Not finished at the time of writing:
+fresh networks at weight decay 0.3 (does the boundary itself move?). Not run: other p, and whether the cut
+boundary depends on weight decay.
 
-**Runs.** 528 continued networks so far, all on the cluster's L40S GPUs: the 12 conditions at two fractions
-(192, finished, 500,000 steps), the second stage back to the original settings (112, finished, 300,000
-steps), weight decay 0.3 continued for 1,000,000 steps (16, finished), bound only / strength only (32,
-finished, 300,000 steps), and more weight decay values at four fractions (176, about one seventh done). 6.7
-GPU-hours by the scheduler's records up to this point, counting attempts that were requeued; the first
-estimate was 5 for the 12 conditions alone. Queued: the rest of the weight decay values, fresh networks at
-weight decay 0.3 for seven fractions, and ungrokking at p = 401. One job was
+**Runs.** 528 continued networks, all finished, all on the cluster's L40S GPUs: the 12 conditions at two
+fractions (192, 500,000 steps), the second stage back to the original settings (112, 300,000 steps), weight
+decay 0.3 continued for 1,000,000 steps (16), bound only / strength only (32, 300,000 steps), and more weight
+decay values at four fractions (176, 500,000 steps). 8.7 GPU-hours by the scheduler's records, counting
+attempts that were requeued; the first estimate was 5 for the 12 conditions alone. Running at the time of
+writing: fresh networks at weight decay 0.3 for seven fractions, and ungrokking at p = 401. One job was
 cancelled after three minutes because CUDA did not start on its node and training had fallen back to the CPU;
 `pick_device` in `grokpred/train.py` now raises in that case instead of falling back.
 

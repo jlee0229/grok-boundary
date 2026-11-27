@@ -288,6 +288,25 @@ def unstick_before_after(unstick_dir, long_dir, out):
         out.append(f"\np = {key[0]}, fraction {key[1]}: over all {len(e)} end states, the rank correlation between the share of squared "
                    f"weight in single-frequency neurons and test accuracy is "
                    f"{np.corrcoef(rank([x['clean_sq_share'] for x in e]), rank([x['test_acc'] for x in e]))[0, 1]:+.2f}.")
+    # The weight decay series alone (the long runs' settings with only weight decay changed, straight from the
+    # stuck network): does one curve, test accuracy against that share, hold across fractions and weight decays?
+    series = [r for r in rows if r["tag"] in ("", "_wd") and (r["condition"] == "control" or r["condition"].startswith("wd "))]
+    if len({r["wd"] for r in series}) > 3:
+        rank = lambda x: np.argsort(np.argsort(x))
+        corr = lambda g: np.corrcoef(rank([r["end"]["clean_sq_share"] for r in g]), rank([r["end"]["test_acc"] for r in g]))[0, 1]
+        fracs = sorted({r["frac"] for r in series}, reverse=True)
+        out.append(f"\nThe weight decay series alone (control and the 'wd' conditions, {len(series)} end states over {len(fracs)} train fractions): "
+                   f"rank correlation between that share and test accuracy {corr(series):+.2f} over all of them; inside each fraction "
+                   + ", ".join(f"{corr([r for r in series if r['frac'] == fr]):+.2f} ({fr})" for fr in fracs) + ". Medians per fraction and weight decay:\n")
+        wds = sorted({r["wd"] for r in series})
+        out.append("| train fraction | " + " | ".join(f"wd {w:g}: share, test accuracy" for w in wds) + " |")
+        out.append("|---|" + "---|" * len(wds))
+        for fr in fracs:
+            cells = []
+            for w in wds:
+                e = [r["end"] for r in series if r["frac"] == fr and r["wd"] == w]
+                cells.append(f"{med(e, 'clean_sq_share'):.2f}, {med(e, 'test_acc'):.3f}" if e else "–")
+            out.append(f"| {fr} | " + " | ".join(cells) + " |")
     same_objective(rows, out)
     return rows
 
