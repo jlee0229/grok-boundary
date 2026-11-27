@@ -15,3 +15,7 @@ runs/orcd_step5/long/p*_w*_f*.npz
 runs/orcd_step5/shrink/p*_from*.npz
 # checkpoints of runs that outlast one cluster job
 *.ckpt.pt
+# step 5 follow-up: per-step logs of the unstick runs; unstick_runs.json there has each run's curve
+runs/orcd_step5/unstick/p*_unstick*.npz
+# weight-decay follow-up: per-step logs of the from-scratch runs at another weight decay
+runs/orcd_step5/wd/p*_w*_f*.npz

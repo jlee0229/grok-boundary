@@ -33,6 +33,20 @@ Optional per-replica perturbations ("forks"), keys in a replica's dict:
                        others had drifted apart by step 50,000. Check the recorded value before calling a
                        copy "identical until the perturbation".
 
+Optional start from saved weights, key in a replica's dict:
+  start_from = [path, k]
+                       begin from network k of a saved <...>.final.pt instead of a fresh init. Only the
+                       weights are in that file, so Adam's two moment estimates start from zero. They are
+                       running averages over about the last 10 and 50 steps, so after a few hundred steps
+                       they are what they would have been anyway; the first few steps are a small kick.
+
+Optional minibatches, key in a replica's dict:
+  batch                number of training pairs in each step's loss. Every step draws a fresh random subset
+                       of that size (see minibatch_weights). Replicas without the key stay full-batch. The
+                       forward pass still covers every training pair and the ones left out get weight 0:
+                       wasteful, but it keeps replicas with different batch sizes in one batch.
+                       cfg["batch_seed"] (default 0) seeds the draws. Not combined with drop_at / shrink_at.
+
 Optional weight snapshots (`snapshot_steps`): the weights of every replica at those steps (before that
 step's update, i.e. after that many updates), saved as float16 to <out_path>.snaps.pt; with
 `snapshot_replicas`, only those replicas (in that order).
@@ -64,10 +78,17 @@ from .optim import BatchedAdamW, BatchedSGD
 
 def pick_device(name: str = "auto"):
     """auto = CUDA if present, else CPU. MPS is only used when asked for explicitly: it has no
-    float64 and its scatter-add backward is not deterministic."""
+    float64 and its scatter-add backward is not deterministic.
+    A cluster job that was given a GPU never falls back to the CPU: that is an error. (It happened once:
+    CUDA failed to start on one node, and a p = 401 batch quietly began training on the CPU.)"""
     if name != "auto":
         return torch.device(name)
-    return torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    if os.environ.get("SLURM_JOB_GPUS") or os.environ.get("SLURM_GPUS_ON_NODE"):
+        raise RuntimeError("this job was given a GPU, but PyTorch cannot use it (CUDA did not start). "
+                           "Not falling back to the CPU; pass --device cpu if that is what you want.")
+    return torch.device("cpu")
 
 
 def make_deterministic(device):
@@ -124,18 +145,71 @@ def apply_events(step, model, D, replicas, fork_check):
 
 
 @torch.no_grad()
+def load_start_weights(model, replicas):
+    """Replicas with start_from = [path, k] get the weights of network k in the saved file `path`."""
+    files = {}
+    for r, rep in enumerate(replicas):
+        if "start_from" not in rep:
+            continue
+        path, k = rep["start_from"]
+        if path not in files:
+            files[path] = torch.load(path, map_location="cpu")
+        for name in ("W_in", "W_out"):
+            W, saved = getattr(model, name), files[path][name][k]
+            assert saved.shape == W[r].shape, (f"{path} holds {name} of shape {tuple(saved.shape)}, "
+                                               f"this batch needs {tuple(W[r].shape)}")
+            W[r] = saved.to(dtype=W.dtype, device=W.device)
+
+
+def minibatch_weights(sizes, n_train: int, seed: int, step: int, dtype=torch.float32):
+    """Loss weights [R, n_train] for one step: replica r gets 1 on sizes[r] training pairs drawn at random
+    (no pair twice within a step, a fresh draw every step) and 0 on all the others.
+
+    How: give every pair a random score, rank the scores within each replica, keep the sizes[r] lowest ranks.
+    The scores depend only on (seed, step), so a resumed batch draws exactly what the uninterrupted batch
+    would have drawn. sizes: LongTensor [R] on the training device."""
+    g = torch.Generator(device=sizes.device).manual_seed(seed * 1_000_003 + step)
+    scores = torch.rand(len(sizes), n_train, generator=g, device=sizes.device)
+    rank = scores.argsort(dim=1, stable=True).argsort(dim=1)      # rank[r, i] = position of pair i among replica r's scores
+    return (rank < sizes[:, None]).to(dtype)
+
+
+EVAL_ELEMENTS = 2 ** 30      # largest hidden-activation tensor evaluate() builds at once (4 GB in float32)
+
+
+@torch.no_grad()
+def test_accuracy_and_loss(model, D, hi):
+    """Test accuracy and mean test loss per replica, shape [R] each.
+
+    The test set is most of the p * p pairs, so at large p the hidden activations of all replicas on all
+    test pairs do not fit on a GPU at once (p = 401, 16 replicas: 18 GB per tensor, and three are alive at
+    the peak). When that tensor would exceed EVAL_ELEMENTS numbers, the test pairs go through in slices
+    and the per-pair results are added up. Smaller batches take one slice, as before."""
+    R, n = D["y_te"].shape
+    chunk = max(1, EVAL_ELEMENTS // (R * model.width))        # test pairs per slice
+    correct = torch.zeros(R, dtype=torch.long, device=D["y_te"].device)
+    loss = torch.zeros(R, dtype=hi, device=D["y_te"].device)
+    for i in range(0, n, chunk):
+        y = D["y_te"][:, i:i + chunk]
+        logits = model(D["a_te"][:, i:i + chunk], D["b_te"][:, i:i + chunk])
+        correct += (logits.argmax(-1) == y).sum(-1)
+        loss += per_example_ce(logits.to(hi), y).sum(-1)
+    return correct.float() / n, loss / n
+
+
+@torch.no_grad()
 def evaluate(model, D):
     tr_logits = model(D["a_tr"], D["b_tr"])
-    te_logits = model(D["a_te"], D["b_te"])
     has64 = tr_logits.device.type != "mps"
     hi = torch.float64 if has64 else torch.float32
+    test_acc, test_loss = test_accuracy_and_loss(model, D, hi)
     m = margins(tr_logits.to(hi), D["y_tr"])                       # [R, n_train]
     q = torch.quantile(m, torch.tensor([0.1, 0.5], dtype=m.dtype, device=m.device), dim=-1)
     out = {
         "train_acc": (tr_logits.argmax(-1) == D["y_tr"]).float().mean(-1),
-        "test_acc": (te_logits.argmax(-1) == D["y_te"]).float().mean(-1),
+        "test_acc": test_acc,
         "train_loss": per_example_ce(tr_logits.to(hi), D["y_tr"]).mean(-1),
-        "test_loss": per_example_ce(te_logits.to(hi), D["y_te"]).mean(-1),
+        "test_loss": test_loss,
         "margin_min": m.min(-1).values,
         "margin_p10": q[0],
         "margin_med": q[1],
@@ -204,7 +278,7 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
                 resume=False):
     """cfg: shared settings {p, width, frac, steps, loss, dtype, betas, init_scale}; optionally
     activation ("relu" default, or "quad") and optimizer ("adamw" default, or "sgd" with cfg["momentum"]).
-    replicas: list of dicts {init_seed, mask_seed, lr, wd, eps[, ulp_flip]}.
+    replicas: list of dicts {init_seed, mask_seed, lr, wd, eps[, ulp_flip, start_from, batch, fork keys]}.
     stop_rule: None, or {"threshold": 0.95, "patience": 5000} to end the batch early (see GrokStopper).
     snapshot_steps: None, or steps at which to keep every replica's weights (float16, <out_path>.snaps.pt).
     snapshot_replicas: None (all), or the replica indices to keep in those snapshots.
@@ -224,6 +298,13 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
                        cfg.get("init_scale", 1.0), dtype,
                        ulp_flips=[r.get("ulp_flip") for r in replicas],
                        activation=cfg.get("activation", "relu")).to(device)
+    load_start_weights(model, replicas)
+    n_train = D["y_tr"].shape[1]
+    batch_sizes = None                           # stays None unless some replica trains on minibatches
+    if any("batch" in r for r in replicas):
+        assert "w_tr" not in D, "minibatches are not combined with drop_at / shrink_at"
+        batch_sizes = torch.tensor([r.get("batch", n_train) for r in replicas], device=device)
+        assert ((batch_sizes >= 1) & (batch_sizes <= n_train)).all(), "batch must be between 1 and the training set size"
     if cfg.get("optimizer", "adamw") == "adamw":
         opt = BatchedAdamW(model.parameters(),
                            lr=[r["lr"] for r in replicas], weight_decay=[r["wd"] for r in replicas],
@@ -299,7 +380,10 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
             break
         apply_events(step, model, D, replicas, meta["fork_check"])
         opt.zero_grad()
-        loss = training_loss(cfg["loss"], model(D["a_tr"], D["b_tr"]), D["y_tr"], D.get("w_tr"))   # [R]
+        w = D.get("w_tr")                        # None = plain mean over every training pair
+        if batch_sizes is not None:
+            w = minibatch_weights(batch_sizes, n_train, cfg.get("batch_seed", 0), step, dtype)
+        loss = training_loss(cfg["loss"], model(D["a_tr"], D["b_tr"]), D["y_tr"], w)   # [R]
         loss.sum().backward()
         opt.step()
 

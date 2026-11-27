@@ -17,11 +17,11 @@ import subprocess
 import sys
 import time
 
-from scaling import run_name, scaled_width
+from scaling import WD, run_name, scaled_width
 
 
-def is_done(out, p, width, frac):
-    path = f"{out}/{run_name(p, width, frac)}.json"
+def is_done(out, p, width, frac, wd=WD):
+    path = f"{out}/{run_name(p, width, frac, wd)}.json"
     return os.path.exists(path) and json.load(open(path)).get("complete") is True
 
 
@@ -37,14 +37,16 @@ def main():
     extra = [x for x in a.rest if x != "--"]
     width = a.width or scaled_width(a.p)
     os.makedirs(a.out, exist_ok=True)
+    # scaling.py puts a weight decay other than the default into the file name, so look for that name here too
+    wd = float(extra[extra.index("--wd") + 1]) if "--wd" in extra else WD
 
-    pending = [f for f in sorted(a.fracs) if not is_done(a.out, a.p, width, f)]
+    pending = [f for f in sorted(a.fracs) if not is_done(a.out, a.p, width, f, wd)]
     print(f"p={a.p} width={width}: {len(pending)} of {len(a.fracs)} fractions to run: {pending}", flush=True)
     active, failed, t0 = {}, [], time.time()
     while pending or active:
         while pending and len(active) < a.workers:
             f = pending.pop(0)
-            log = open(f"{a.out}/{run_name(a.p, width, f)}.log", "w")
+            log = open(f"{a.out}/{run_name(a.p, width, f, wd)}.log", "w")
             cmd = [sys.executable, "-u", "scaling.py", "--p", str(a.p), "--width", str(width), "--frac", str(f),
                    "--out", a.out] + extra
             active[f] = (subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT), log)

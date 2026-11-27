@@ -1,0 +1,155 @@
+{
+ "cfg": {
+  "p": 97,
+  "width": 512,
+  "frac": 0.1993,
+  "steps": 1000000,
+  "betas": [
+   0.9,
+   0.98
+  ],
+  "init_scale": 1.0,
+  "loss": "margin",
+  "dtype": "float32",
+  "experiment": "unstick",
+  "source_steps": 500000,
+  "conditions": [
+   "wd 0.3"
+  ],
+  "nets": null,
+  "batch_seed": 0,
+  "source": "p97_w512_f0.1993_unstick",
+  "from_condition": [
+   "wd 0.3"
+  ]
+ },
+ "replicas": [
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    3
+   ],
+   "net": 0,
+   "condition": "wd 0.3",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    15
+   ],
+   "net": 1,
+   "condition": "wd 0.3",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    27
+   ],
+   "net": 4,
+   "condition": "wd 0.3",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    39
+   ],
+   "net": 5,
+   "condition": "wd 0.3",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    51
+   ],
+   "net": 8,
+   "condition": "wd 0.3",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    63
+   ],
+   "net": 9,
+   "condition": "wd 0.3",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    75
+   ],
+   "net": 12,
+   "condition": "wd 0.3",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 0.3,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    87
+   ],
+   "net": 13,
+   "condition": "wd 0.3",
+   "came_from": "wd 0.3"
+  }
+ ],
+ "device": "cuda",
+ "device_name": "NVIDIA L40S",
+ "torch": "2.15.0+cu132",
+ "threads": 8,
+ "tf32": false,
+ "seconds": 2176.4,
+ "nonfinite_loss_at_log_step": null,
+ "complete": true,
+ "stop_rule": null,
+ "stopped_early_at": null,
+ "fork_check": [],
+ "resumed_at": [
+  610000
+ ],
+ "snapshot_replicas": null
+}

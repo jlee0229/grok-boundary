@@ -1,0 +1,833 @@
+{
+ "cfg": {
+  "p": 97,
+  "width": 512,
+  "frac": 0.1993,
+  "steps": 300000,
+  "betas": [
+   0.9,
+   0.98
+  ],
+  "init_scale": 1.0,
+  "loss": "margin",
+  "dtype": "float32",
+  "experiment": "unstick",
+  "source_steps": 500000,
+  "conditions": [
+   "control"
+  ],
+  "nets": null,
+  "batch_seed": 0,
+  "source": "p97_w512_f0.1993_unstick",
+  "from_condition": [
+   "wd 0.3",
+   "wd 3",
+   "eps 1e-10",
+   "eps 1e-6",
+   "batch 1/4",
+   "batch 1/16",
+   "noise 30%"
+  ]
+ },
+ "replicas": [
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    3
+   ],
+   "net": 0,
+   "condition": "control",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    4
+   ],
+   "net": 0,
+   "condition": "control",
+   "came_from": "wd 3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    5
+   ],
+   "net": 0,
+   "condition": "control",
+   "came_from": "eps 1e-10"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    6
+   ],
+   "net": 0,
+   "condition": "control",
+   "came_from": "eps 1e-6"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    7
+   ],
+   "net": 0,
+   "condition": "control",
+   "came_from": "batch 1/4"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    8
+   ],
+   "net": 0,
+   "condition": "control",
+   "came_from": "batch 1/16"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    11
+   ],
+   "net": 0,
+   "condition": "control",
+   "came_from": "noise 30%"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    15
+   ],
+   "net": 1,
+   "condition": "control",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    16
+   ],
+   "net": 1,
+   "condition": "control",
+   "came_from": "wd 3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    17
+   ],
+   "net": 1,
+   "condition": "control",
+   "came_from": "eps 1e-10"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    18
+   ],
+   "net": 1,
+   "condition": "control",
+   "came_from": "eps 1e-6"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    19
+   ],
+   "net": 1,
+   "condition": "control",
+   "came_from": "batch 1/4"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    20
+   ],
+   "net": 1,
+   "condition": "control",
+   "came_from": "batch 1/16"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    23
+   ],
+   "net": 1,
+   "condition": "control",
+   "came_from": "noise 30%"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    27
+   ],
+   "net": 4,
+   "condition": "control",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    28
+   ],
+   "net": 4,
+   "condition": "control",
+   "came_from": "wd 3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    29
+   ],
+   "net": 4,
+   "condition": "control",
+   "came_from": "eps 1e-10"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    30
+   ],
+   "net": 4,
+   "condition": "control",
+   "came_from": "eps 1e-6"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    31
+   ],
+   "net": 4,
+   "condition": "control",
+   "came_from": "batch 1/4"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    32
+   ],
+   "net": 4,
+   "condition": "control",
+   "came_from": "batch 1/16"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    35
+   ],
+   "net": 4,
+   "condition": "control",
+   "came_from": "noise 30%"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    39
+   ],
+   "net": 5,
+   "condition": "control",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    40
+   ],
+   "net": 5,
+   "condition": "control",
+   "came_from": "wd 3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    41
+   ],
+   "net": 5,
+   "condition": "control",
+   "came_from": "eps 1e-10"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    42
+   ],
+   "net": 5,
+   "condition": "control",
+   "came_from": "eps 1e-6"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    43
+   ],
+   "net": 5,
+   "condition": "control",
+   "came_from": "batch 1/4"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    44
+   ],
+   "net": 5,
+   "condition": "control",
+   "came_from": "batch 1/16"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    47
+   ],
+   "net": 5,
+   "condition": "control",
+   "came_from": "noise 30%"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    51
+   ],
+   "net": 8,
+   "condition": "control",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    52
+   ],
+   "net": 8,
+   "condition": "control",
+   "came_from": "wd 3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    53
+   ],
+   "net": 8,
+   "condition": "control",
+   "came_from": "eps 1e-10"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    54
+   ],
+   "net": 8,
+   "condition": "control",
+   "came_from": "eps 1e-6"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    55
+   ],
+   "net": 8,
+   "condition": "control",
+   "came_from": "batch 1/4"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    56
+   ],
+   "net": 8,
+   "condition": "control",
+   "came_from": "batch 1/16"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    59
+   ],
+   "net": 8,
+   "condition": "control",
+   "came_from": "noise 30%"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    63
+   ],
+   "net": 9,
+   "condition": "control",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    64
+   ],
+   "net": 9,
+   "condition": "control",
+   "came_from": "wd 3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    65
+   ],
+   "net": 9,
+   "condition": "control",
+   "came_from": "eps 1e-10"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    66
+   ],
+   "net": 9,
+   "condition": "control",
+   "came_from": "eps 1e-6"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    67
+   ],
+   "net": 9,
+   "condition": "control",
+   "came_from": "batch 1/4"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    68
+   ],
+   "net": 9,
+   "condition": "control",
+   "came_from": "batch 1/16"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    71
+   ],
+   "net": 9,
+   "condition": "control",
+   "came_from": "noise 30%"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    75
+   ],
+   "net": 12,
+   "condition": "control",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    76
+   ],
+   "net": 12,
+   "condition": "control",
+   "came_from": "wd 3"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    77
+   ],
+   "net": 12,
+   "condition": "control",
+   "came_from": "eps 1e-10"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    78
+   ],
+   "net": 12,
+   "condition": "control",
+   "came_from": "eps 1e-6"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    79
+   ],
+   "net": 12,
+   "condition": "control",
+   "came_from": "batch 1/4"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    80
+   ],
+   "net": 12,
+   "condition": "control",
+   "came_from": "batch 1/16"
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    83
+   ],
+   "net": 12,
+   "condition": "control",
+   "came_from": "noise 30%"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    87
+   ],
+   "net": 13,
+   "condition": "control",
+   "came_from": "wd 0.3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    88
+   ],
+   "net": 13,
+   "condition": "control",
+   "came_from": "wd 3"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    89
+   ],
+   "net": 13,
+   "condition": "control",
+   "came_from": "eps 1e-10"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    90
+   ],
+   "net": 13,
+   "condition": "control",
+   "came_from": "eps 1e-6"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    91
+   ],
+   "net": 13,
+   "condition": "control",
+   "came_from": "batch 1/4"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    92
+   ],
+   "net": 13,
+   "condition": "control",
+   "came_from": "batch 1/16"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/unstick/p97_w512_f0.1993_unstick.final.pt",
+    95
+   ],
+   "net": 13,
+   "condition": "control",
+   "came_from": "noise 30%"
+  }
+ ],
+ "device": "cuda",
+ "device_name": "NVIDIA L40S",
+ "torch": "2.15.0+cu132",
+ "threads": 8,
+ "tf32": false,
+ "seconds": 3178.5,
+ "nonfinite_loss_at_log_step": null,
+ "complete": true,
+ "stop_rule": null,
+ "stopped_early_at": null,
+ "fork_check": [],
+ "resumed_at": [
+  80000
+ ],
+ "snapshot_replicas": null
+}

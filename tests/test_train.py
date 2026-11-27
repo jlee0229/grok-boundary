@@ -343,3 +343,116 @@ def test_shrink_keeps_the_first_pairs_and_survives_a_resume(tmp_path, monkeypatc
     B = np.load(b + ".npz")
     for k in A.files:
         assert np.array_equal(A[k], B[k]), k
+
+
+def test_start_from_begins_at_the_saved_weights(tmp_path):
+    # Train 3 networks for 40 steps, then start a second batch from networks 2 and 0 of the saved file.
+    # Its step-0 log must be the first batch's last log for those networks, and with 0 further steps its
+    # "final" weights must be the saved ones.
+    cfg = dict(p=11, width=16, frac=0.5, steps=40, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    reps = [dict(init_seed=s, mask_seed=s + 5, lr=1e-2, wd=1.0, eps=1e-8) for s in range(3)]
+    a, b = str(tmp_path / "first"), str(tmp_path / "second")
+    train_batch(cfg, reps, a, device="cpu", log_every=10, verbose=False)
+    again = [dict(reps[k], start_from=[a + ".final.pt", k]) for k in (2, 0)]
+    train_batch(dict(cfg, steps=0), again, b, device="cpu", log_every=10, verbose=False)
+    A, B = np.load(a + ".npz"), np.load(b + ".npz")
+    for key in ("test_acc", "train_loss", "l2_in", "l2_out"):
+        assert np.array_equal(B[key][0], A[key][-1][[2, 0]]), key
+    WA, WB = torch.load(a + ".final.pt"), torch.load(b + ".final.pt")
+    assert torch.equal(WB["W_in"], WA["W_in"][[2, 0]]) and torch.equal(WB["W_out"], WA["W_out"][[2, 0]])
+
+
+def test_start_from_refuses_weights_of_another_shape(tmp_path):
+    cfg = dict(p=11, width=16, frac=0.5, steps=0, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    rep = dict(init_seed=0, mask_seed=0, lr=1e-3, wd=1.0, eps=1e-8)
+    a = str(tmp_path / "narrow")
+    train_batch(cfg, [rep], a, device="cpu", verbose=False)
+    with pytest.raises(AssertionError, match="shape"):
+        train_batch(dict(cfg, width=32), [dict(rep, start_from=[a + ".final.pt", 0])], str(tmp_path / "wide"),
+                    device="cpu", verbose=False)
+
+
+def test_minibatch_weights_pick_exactly_that_many_pairs_and_change_every_step():
+    from grokpred.train import minibatch_weights
+    sizes = torch.tensor([1, 7, 60])
+    w3 = minibatch_weights(sizes, 60, seed=0, step=3)
+    assert w3.shape == (3, 60) and set(w3.unique().tolist()) == {0.0, 1.0}
+    assert w3.sum(1).tolist() == [1.0, 7.0, 60.0]                         # the full-batch replica keeps every pair
+    assert torch.equal(w3, minibatch_weights(sizes, 60, seed=0, step=3))  # same (seed, step): same draw
+    assert not torch.equal(w3, minibatch_weights(sizes, 60, seed=0, step=4))
+    assert not torch.equal(w3, minibatch_weights(sizes, 60, seed=1, step=3))
+    # over many steps every pair is used about equally often: 7 of 60 pairs, so a share of 7 / 60 each
+    share = torch.stack([minibatch_weights(sizes, 60, 0, s)[1] for s in range(3000)]).mean(0)
+    assert (share - 7 / 60).abs().max() < 0.03
+
+
+def test_minibatch_replica_differs_from_full_batch_and_survives_a_resume(tmp_path, monkeypatch):
+    # Replicas 0 and 1 are the same network; 1 trains on 15 of its 60 pairs per step. Replica 2 has
+    # batch = all 60 pairs, which must give the same training as full batch up to rounding (its loss is a
+    # weighted mean with every weight 1). A killed-and-resumed batch must match the straight one exactly.
+    import grokpred.train as T
+    cfg = dict(p=11, width=16, frac=0.5, steps=600, loss="margin", dtype="float32", betas=[0.9, 0.98], batch_seed=3)
+    base = dict(init_seed=0, mask_seed=0, lr=1e-3, wd=1.0, eps=1e-8)
+    reps = [base, dict(base, batch=15), dict(base, batch=60), base]
+    kw = dict(device="cpu", log_every=50, save_every=100, verbose=False)
+    a, b = str(tmp_path / "straight"), str(tmp_path / "resumed")
+    train_batch(cfg, reps, a, **kw)
+    A = np.load(a + ".npz")
+    assert not np.allclose(A["train_loss"][-1, 1], A["train_loss"][-1, 0], rtol=1e-3)     # minibatch: another path
+    assert np.allclose(A["train_loss"][:, 2], A["train_loss"][:, 0], rtol=1e-3)           # batch = everything
+
+    real_evaluate, n_logs = T.evaluate, {"n": 0}
+
+    def evaluate_then_die(model, D):
+        n_logs["n"] += 1
+        if n_logs["n"] == 8:                     # the 8th log is step 350; the last checkpoint is at step 300
+            raise KeyboardInterrupt
+        return real_evaluate(model, D)
+
+    monkeypatch.setattr(T, "evaluate", evaluate_then_die)
+    with pytest.raises(KeyboardInterrupt):
+        train_batch(cfg, reps, b, resume=True, **kw)
+    monkeypatch.setattr(T, "evaluate", real_evaluate)
+    meta_b = train_batch(cfg, reps, b, resume=True, **kw)
+    assert meta_b["resumed_at"] == [300]
+    B = np.load(b + ".npz")
+    for k in A.files:
+        assert np.array_equal(A[k], B[k]), k
+
+
+def test_minibatch_is_refused_together_with_a_shrunk_training_set(tmp_path):
+    cfg = dict(p=11, width=16, frac=0.5, steps=10, loss="margin", dtype="float32", betas=[0.9, 0.98])
+    base = dict(init_seed=0, mask_seed=0, lr=1e-3, wd=1.0, eps=1e-8)
+    with pytest.raises(AssertionError, match="not combined"):
+        train_batch(cfg, [dict(base, batch=10), dict(base, shrink_at=5, shrink_keep=20)], str(tmp_path / "x"),
+                    device="cpu", verbose=False)
+
+
+def test_test_set_evaluation_in_slices_matches_one_pass(monkeypatch):
+    # evaluate() cuts the test set into slices when all of it at once would be too large for the GPU.
+    # With the limit forced down to 3 pairs per slice, accuracy must be identical and the loss equal to rounding.
+    import grokpred.train as T
+    from grokpred.data import batched_split
+    from grokpred.model import BatchedMLP
+    D = batched_split(11, 0.5, [0, 1, 2])
+    model = BatchedMLP(11, 16, [0, 1, 2])
+    whole = T.evaluate(model, D)
+    monkeypatch.setattr(T, "EVAL_ELEMENTS", 3 * 3 * 16)          # 3 replicas x width 16 -> 3 test pairs per slice
+    sliced = T.evaluate(model, D)
+    assert np.array_equal(whole["test_acc"], sliced["test_acc"])
+    assert np.allclose(whole["test_loss"], sliced["test_loss"], rtol=1e-12)
+    # and the one-pass value is the plain definition
+    logits = model(D["a_te"], D["b_te"])
+    assert np.array_equal(whole["test_acc"], (logits.argmax(-1) == D["y_te"]).float().mean(-1).double().numpy())
+
+
+def test_a_gpu_job_does_not_fall_back_to_the_cpu(monkeypatch):
+    from grokpred.train import pick_device
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
+    monkeypatch.delenv("SLURM_JOB_GPUS", raising=False)
+    monkeypatch.delenv("SLURM_GPUS_ON_NODE", raising=False)
+    assert pick_device("auto").type == "cpu"                     # a laptop, or a CPU job: fine
+    monkeypatch.setenv("SLURM_JOB_GPUS", "0")
+    with pytest.raises(RuntimeError, match="given a GPU"):
+        pick_device("auto")
+    assert pick_device("cpu").type == "cpu"                      # asking for the CPU by name still works

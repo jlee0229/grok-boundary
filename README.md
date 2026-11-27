@@ -28,7 +28,8 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   an optional early stop once every replica has grokked and held it, optional mid-run perturbations for fork
   experiments (one weight moved by one float step, noise on every weight, training pairs swapped with test
   pairs, training pairs left out of the loss, or the training set cut to its first part), optional weight
-  snapshots at chosen steps, and an optional checkpoint so that a run can continue in a later job.
+  snapshots at chosen steps, an optional checkpoint so that a run can continue in a later job, an optional
+  start from saved weights, and optional minibatches (a fresh random subset of the training pairs per step).
 - `audit.py`: step 1 grid. `analyze_audit.py`: step 1 tables and figures.
 - `boundary.py`: step 2 sweep (one train fraction per launch). `analyze_boundary.py`: step 2 tables and figures.
 - `variance.py`: step 3 (crossed 16 x 16 grid, fork runs, and two other weight decays at one fraction). `analyze_variance.py`: step 3 summary.
@@ -48,6 +49,11 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   keep training. `analyze_shrink.py`: its summary, beside the from-scratch runs at the same fractions, and both
   boundaries against p.
   `analyze_shrink_weights.py`: the weights of cut and from-scratch networks at the same fraction, compared.
+- `unstick.py`: step 5 follow-up 2: train the stuck networks of the long runs further with one optimizer
+  setting changed (learning rate, weight decay, Adam eps, minibatches, a random kick), or continue a batch of
+  that kind under the original settings. `analyze_unstick.py`: its summary.
+  `analyze_stationary.py`: checks that a stuck network sits at a fixed point of full-batch AdamW, and compares
+  the objective those fixed points belong to between stuck and cut networks.
 - `analyze_freq.py`: step 6, how many frequencies a trained network uses (from saved final weights).
   `freq.py`: ReLU against quadratic activation, AdamW against SGD with an L2 penalty; `analyze_freq2.py`:
   its summary. `analyze_freq_p.py`: the same measures on step 5's networks, against p and width.
@@ -58,7 +64,9 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   `slurm/submit_scaling.py` prints the sbatch commands for step 5's sweep from the pilot results. Steps 5 and 6
   ran this way (L40S GPUs), because p = 401 costs about 60 times p = 97 per step.
 - `tests/test_train.py`: the early stop, the fork perturbations (forks stay bit-identical to their twin until
-  perturbed), and resuming from a checkpoint (the continued run matches an uninterrupted one).
+  perturbed), resuming from a checkpoint (the continued run matches an uninterrupted one), starting from saved
+  weights, minibatches, and the test-set evaluation in slices that large p needs.
+  `tests/test_stationary.py`: the fixed-point condition on a tiny network trained until it stops.
 - `tests/test_equivalence.py`: the batched code against grok.py. `python -m pytest -q tests`; the three
   comparisons with grok.py run only when `$GROK_PY` points to that script, and are skipped otherwise.
 
@@ -873,13 +881,282 @@ What this changes.
 Limits. Three million steps is not forever. At p = 31 and 97 the runs have stopped (with the one exception in
 finding 5); at p = 197 and 401 some are still moving (finding 12). One optimizer setting (AdamW, lr 1e-3, weight
 decay 1, full batch): whether a larger learning rate, minibatch noise or another weight decay lets a stuck
-network continue was not tried. The ungrokking runs start from one fraction and one cut time per p. At p = 197
+network continue was not tried here (it is the subject of follow-up 2 below). The ungrokking runs start from one fraction and one cut time per p. At p = 197
 they ran 200,000 steps after the cut, with 4 networks whose copies were not bit-identical before the cut (design
 note above), and the lowest fractions were still drifting by about 0.01 per 100,000 steps at the end. At p = 401
 ungrokking was not run and the long runs just below the boundary had not settled. The statements about scaling
 rest on three or four values of p under two width rules (512 units at p = 31 and 97, width proportional to p
 above), and every boundary is a linear interpolation between two fractions 5–17% apart. Squared-error loss and
 the initialization scale, the review's other two knobs, were not run.
+
+### Step 5 follow-up 2: why a fresh network gets stuck, and what moves it (started 2026-11-26)
+
+Findings 8 and 9 left a network trained from scratch below the boundary sitting at a partial test accuracy
+while a better state exists on the same training pairs. Two questions: what holds it there, and does any change
+to the optimizer let it leave?
+
+**Design.** `unstick.py` takes stuck networks saved at the end of the 3,000,000-step runs at p = 97 (8 of the
+16 per fraction: 4 masks x 2 inits) and trains each one further on its own training pairs, once per condition.
+A condition changes one optimizer setting; "control" changes nothing.
+
+| condition | what differs from the long run (lr 1e-3, weight decay 1, eps 1e-8, full batch) |
+|---|---|
+| control | nothing |
+| lr x3, lr x10 | learning rate 3e-3, 1e-2 |
+| wd 0.3, wd 3 | weight decay |
+| eps 1e-10, eps 1e-6 | Adam's eps |
+| batch 1/4, batch 1/16 | each step uses a fresh random quarter (sixteenth) of the training pairs |
+| noise 3%, 10%, 30% | one Gaussian kick to every weight at the start, that fraction of the weight matrix's standard deviation |
+
+Only the weights of the stuck networks had been saved, so Adam's two running averages start from zero in every
+condition. They average over about the last 10 and 50 steps, so this is a small disturbance, and the control
+measures it. Step 0 of each log is the saved network itself: its test accuracy matches the last log of the long
+run exactly (difference 0). `analyze_unstick.py` writes `runs/orcd_step5/unstick/SUMMARY_unstick.md`.
+
+**Why they stop: a fixed point of AdamW.** One AdamW step on a weight w with gradient g is
+
+    w <- w (1 - lr wd) - lr m / (sqrt(v) + eps)
+
+with m and v running averages of g and g². Full batch, the gradient has no noise, so if the weights stop moving,
+m = g and sqrt(v) = |g|, and "nothing moves" reads, for every weight,
+
+    g / (|g| + eps) = -wd w,     which is the same as     -g = eps wd w / (1 - wd |w|).
+
+Three things follow (`analyze_stationary.py` has the derivation and the checks; `tests/test_stationary.py` trains a
+tiny network until it stops and tests each):
+
+- The learning rate is not in the condition. A network that has stopped has stopped for every learning rate.
+- The right-hand side is the slope of a per-weight penalty R(w) = (eps / wd) (-wd |w| - ln(1 - wd |w|)), so a
+  fixed point of full-batch AdamW is a stationary point of **J = training loss + the sum of R over all weights**.
+  For small weights R is an L2 penalty with the tiny coefficient eps x wd (R ≈ eps wd w² / 2). It becomes infinite
+  as |w| reaches 1 / wd, so no weight can exceed 1 / wd. That bound is the known result that AdamW keeps the
+  largest weight below 1 / wd ([Xie & Li 2024](https://arxiv.org/abs/2404.04454)); keeping eps gives the penalty
+  inside the bound.
+- Each step moves each weight in the direction that lowers J (the step has the sign of -(g + R'(w)), because
+  x / (|x| + eps) increases with x). So for small steps J is what full-batch AdamW runs downhill on, and two
+  fixed points on the same training pairs can be compared by their J.
+
+**The check, on the saved networks** (`analyze_stationary.py`, float64, each network on its own training pairs;
+`runs/orcd_step5/unstick/SUMMARY_stationary.md`). "From scratch" are the long runs' end states, "cut" the
+networks that grokked at fraction 0.2955 and were cut to the same pairs (same mask and init), 8 pairs of networks
+per fraction, medians; loss, penalty and J in units of 1e-6; fixed-point error = |(-g) - R'(w)| / |R'(w)| over the
+output weights:
+
+| train fraction | from scratch: loss | penalty | J | fixed-point error | cut: loss | penalty | J | fixed-point error | J, cut minus from scratch | cut lower in |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.2099 | 7.50 | 92.8 | 100.3 | 0.0002 | 6.55 | 85.7 | 92.2 | 0.0001 | -8.3 (-8%) | 8 of 8 |
+| 0.1993 | 7.67 | 93.9 | 101.6 | 0.0002 | 6.48 | 84.7 | 91.1 | 0.0001 | -10.5 (-10%) | 8 of 8 |
+| 0.1866 | 7.84 | 95.0 | 102.8 | 0.0002 | 6.37 | 83.2 | 89.6 | 0.0001 | -13.4 (-13%) | 8 of 8 |
+| 0.1740 | 7.92 | 95.4 | 103.4 | 0.0003 | 6.25 | 81.7 | 87.9 | 0.0001 | -15.6 (-15%) | 8 of 8 |
+| 0.1600 | 7.75 | 93.4 | 101.1 | 0.0003 | 6.09 | 79.6 | 85.7 | 0.0002 | -15.4 (-15%) | 8 of 8 |
+
+16. **A stuck network is at a fixed point of AdamW.** On the output weights the gradient equals the penalty slope
+    to within 0.03% in every one of the 80 networks measured (largest error 0.00034). So the long runs did not
+    stall for a numerical reason and are not creeping: they have arrived at a stationary point of J. On the
+    input weights the two agree in the median (ratio 1.000) but not weight by weight (error about 0.4). The
+    reason is the ReLU: 12–20% of all (training pair, neuron) pre-activations in these networks are within
+    1e-4 of zero, where the loss has a kink and the gradient jumps, and a weight can rest at such a point with
+    any gradient between the two one-sided values. A neuron's error goes with its share of pre-activations at the
+    kink (correlation +0.87 in the one network looked at). This is not special to stuck networks: the cut ones
+    have more pre-activations at the kink (17–20%) than the from-scratch ones (12–16%).
+17. **The grokked-then-cut network is at another fixed point, with J 8–15% lower.** It is lower in 8 of 8
+    networks at every fraction, by more at smaller fractions: 15% at 0.16 and 0.174, where from-scratch networks
+    get no unseen pair right. This sharpens finding 9: loss and weight norm were two separate comparisons, J is
+    the one number AdamW descends, and by it the generalizing state is the better one throughout the range
+    between the two boundaries. Nearly all of J is the penalty (93 of 101 units at 0.1993), so the difference is
+    mostly that the cut network's weights are cheaper: its largest weight is 0.62 against 0.67–0.70 (the bound
+    is 1).
+    What makes them cheaper shows per neuron. A from-scratch network has few single-frequency neurons and each
+    is heavy: 220 of 512 at 0.1993, with a squared weight norm of 37.8 per neuron (median), against 468 neurons
+    at 26.3 in the cut network; at 0.16, 40 neurons at 41.2 against 458 at 24.8. The other neurons are heavier
+    in the from-scratch network too (18.9 against 12.2 at 0.1993). And R charges large weights more than in
+    proportion: a single-frequency neuron pays 1.41 times what a plain L2 penalty would in the from-scratch
+    network and 1.32 times in the cut one. The cut network spreads the same computation over twice as many
+    neurons with smaller weights.
+18. **Between the two fixed points the ground rises steeply.** Along the straight line in weight space from a
+    stuck network to its cut twin, the training loss peaks half-way at 0.15–0.19, about 20,000 times its value
+    at either end, at every fraction. Every training pair stays correctly classified the whole way (training
+    accuracy 1.000), and accuracy on unseen pairs dips before it rises (0.1993: 0.48, 0.21, 0.20, 0.82, 1.00,
+    1.00 at 0, 0.3, 0.5, 0.7, 0.9 and 1 of the way). A straight line is the crudest path between two networks
+    (it does not line up their neurons), so this is an upper limit on the barrier, not its height.
+
+**What moved them** (500,000 more steps per condition; test accuracy, median of the 8 networks, lowest to highest
+in brackets; "J" is J at the start and at the end of the continued run, scored with that condition's own weight
+decay and eps, median, units of 1e-6):
+
+| condition | fraction 0.1993: before → after | at or above 0.95 | J | fraction 0.1866: before → after | at or above 0.95 | J |
+|---|---|---|---|---|---|---|
+| control | 0.466 → 0.466 (0.32–0.64) | 0 of 8 | 101.9 → 101.9 | 0.066 → 0.066 (0.02–0.16) | 0 of 8 | 103.1 → 103.1 |
+| lr x3 | → 0.472 (0.32–0.64) | 0 of 8 | → 101.9 | → 0.066 (0.02–0.16) | 0 of 8 | → 103.1 |
+| lr x10 | → 0.473 (0.32–0.64) | 0 of 8 | → 101.8 | → 0.065 (0.02–0.16) | 0 of 8 | → 103.1 |
+| wd 0.3 | → **0.943** (0.94–0.97) | 3 of 8 | 30.2 → 25.2 | → **0.654** (0.52–0.76) | 0 of 8 | 30.6 → 25.5 |
+| wd 3 | → 0.083 (0.04–0.16) | 0 of 8 | (beyond the bound) → 977.9 | → 0.007 (0.00–0.02) | 0 of 8 | (beyond the bound) → 989.7 |
+| eps 1e-10 | → 0.557 (0.40–0.71) | 0 of 8 | 8.6 → 1.4 | → 0.080 (0.04–0.20) | 0 of 8 | 8.8 → 1.4 |
+| eps 1e-6 | → 0.414 (0.29–0.56) | 0 of 8 | 9,425 → 6,867 | → 0.053 (0.02–0.12) | 0 of 8 | 9,530 → 6,909 |
+| batch 1/4 | → 0.668 (0.60–0.79) | 0 of 8 | 101.9 → 104.4 | → 0.155 (0.11–0.26) | 0 of 8 | 103.1 → 106.6 |
+| batch 1/16 | → 0.442 (0.33–0.63) | 0 of 8 | 101.9 → 373.5 | → 0.047 (0.02–0.12) | 0 of 8 | 103.1 → 761.3 |
+| noise 3% | → 0.488 (0.36–0.66) | 0 of 8 | 101.9 → 101.6 | → 0.066 (0.02–0.18) | 0 of 8 | 103.1 → 103.0 |
+| noise 10% | → 0.522 (0.42–0.66) | 0 of 8 | 101.9 → 101.3 | → 0.091 (0.03–0.19) | 0 of 8 | 103.1 → 102.3 |
+| noise 30% | → 0.617 (0.54–0.76) | 0 of 8 | 101.9 → 100.3 | → 0.127 (0.05–0.29) | 0 of 8 | 103.1 → 101.4 |
+
+Training accuracy stayed at 1.000 in every condition at every logged step. "Beyond the bound": the stuck network
+has weights up to 0.68, larger than the bound 1/3 that weight decay 3 allows, so its J under that setting is
+infinite.
+
+19. **The learning rate does nothing, as the fixed-point condition says.** The control ends where it started
+    (test accuracy and J unchanged in all 16 networks), which also shows that restarting Adam's running averages
+    did not disturb them. Three and ten times the learning rate leave test accuracy, J and the count of
+    single-frequency neurons where they were (one network of the 16 gained 0.06, at lr x10).
+20. **Weight decay is the setting that moves a stuck network, in both directions.** At weight decay 0.3 every
+    network climbs: from 0.466 to 0.943 at fraction 0.1993 (three of eight past 0.95) and from 0.066 to 0.654 at
+    0.1866, both still rising at 500,000 steps (by 0.008 and 0.024 per 100,000 steps). At weight decay 3 every
+    network falls within the first 1,000 steps, to 0.083 and 0.007.
+21. **eps changes the size of the penalty a hundredfold and moves test accuracy little.** eps 1e-10 (a penalty
+    100 times weaker) ends at 0.557 and 0.080, eps 1e-6 (100 times stronger) at 0.414 and 0.053, all settled.
+    Weight decay 0.3 weakens the penalty only 3.3 times and ends at 0.943 and 0.654. So the strength of the
+    penalty is not what matters most (finding 24 separates the two things weight decay changes).
+22. **A kick or minibatch noise moves a stuck network to a better place, part of the way.** After one random
+    kick the network settles at a different fixed point of the same J: lower J in 8 of 8 networks at each of
+    the three kick sizes and both fractions, by more for a larger kick (at 0.1993: 0.3%, 0.6% and 1.6% of J,
+    with test accuracy up to 0.488, 0.522 and 0.617). So the stuck state does not pull nearby networks back,
+    and it is not the lowest fixed point in its neighbourhood. Within one kick size, the networks whose J fell
+    more gained more test accuracy (rank correlation -0.93 to -0.98 over the 8 networks at 0.1993; -0.45 to
+    -0.83 at 0.1866, where the gains are a few percent). The gain is small against the gap to the cut network
+    (J 10% lower, test accuracy 1.00). Minibatches of a quarter of the pairs raise test accuracy to 0.668 and
+    0.155, still rising slowly; their full-batch J ends higher than at the start, as expected when the gradient
+    is noisy. Minibatches of a sixteenth first lose accuracy (0.238 after 10,000 steps at 0.1993), then
+    recover to 0.442.
+23. **Lower weight decay moves weight from the other neurons into the single-frequency ones.** Under weight
+    decay 0.3 the single-frequency neurons get heavier (median squared norm per neuron 38.2 → 48.5 at fraction
+    0.1993, 40.4 → 54.6 at 0.1866) and the other neurons shrink to about half (19.0 → 8.2, 21.9 → 12.7). The
+    share of all squared weight that sits in single-frequency neurons goes from 0.59 to 0.85 (0.44 to 0.72).
+    Their number rises only from 214 to 256 (152 to 192), so most of the gain comes from neurons that were
+    already there getting heavier, not from new ones. Weight decay 3 does the opposite (share 0.59 → 0.44, test
+    accuracy 0.083). A penalty 100 times weaker but of the same shape (eps 1e-10) scales both kinds of neuron up
+    together (to 47.8 and 25.8) and leaves the share where it was (0.58). The cut network gets to a share of
+    0.96 another way, with twice as many, lighter neurons (finding 17). Over all 96 end states of a fraction,
+    the share has a rank correlation of +0.78 (0.1993) and +0.88 (0.1866) with test accuracy.
+24. **What matters about weight decay is the cap it puts on single weights, not the strength of the penalty**
+    (interim: 190,000 and 210,000 of 300,000 steps; the job gave way to other jobs on the account and is
+    queued to finish). Lower weight decay does two things to R: it weakens it for all weights (for small
+    weights its size is eps x wd), and it moves the bound 1 / wd outward, which removes the extra charge on
+    large weights. Two conditions change one at a time. "Bound only" is weight decay 0.3 with eps raised to
+    3.3e-8, so eps x wd stays at the long runs' 1e-8. "Strength only" is weight decay 1 with eps 3e-9, so
+    eps x wd is what weight decay 0.3 gives and the bound stays at 1. Bound only moves the stuck networks
+    almost as weight decay 0.3 does: after 100,000 steps 0.466 → 0.854 at fraction 0.1993 (weight decay 0.3:
+    0.869) and 0.066 → 0.403 at 0.1866 (0.425); at the last step logged 0.888 and 0.503, still rising.
+    Strength only does nothing: 0.487 and 0.069 after 100,000 steps, 0.490 and 0.070 at the last step,
+    flat. Together with finding 21 (a hundred times weaker penalty, same bound: little change) this says the
+    stuck state is held by the extra price AdamW puts on weights near 1 / wd, which at weight decay 1 falls
+    on the heavy single-frequency neurons (finding 23).
+25. **The effect of weight decay is graded** (interim: 60,000 to 70,000 of 500,000 steps for the values other
+    than 0.3, 1 and 3, queued to finish; all values compared at the same step). Median test accuracy 68,000
+    steps after the change, for weight decay 0.1, 0.2, 0.3, 0.5, 0.7, 1, 2, 3: at fraction 0.1993, 0.882,
+    0.882, 0.858, 0.773, 0.654, 0.466 (unchanged), 0.163, 0.082; at 0.1866, 0.482, 0.466, 0.398, 0.249,
+    0.147, 0.066 (unchanged), 0.015, 0.007. Every step down in weight decay helps until about 0.2, below
+    which it makes no difference. Further below the boundary little moves: at 0.174 (stuck at 0.002) the best
+    is 0.049, and at 0.16, the lowest fraction at which a cut network still generalizes, every value leaves
+    test accuracy at 0.000.
+26. **Given longer, weight decay 0.3 takes every network at 0.1993 past 0.95, and none at 0.1866.** The networks
+    were continued under weight decay 0.3 for another 1,000,000 steps (1,500,000 in all). At 0.1993: median
+    0.971, lowest 0.959, highest 0.980, levelling off below 1 (0.001 over the last 200,000 steps). At 0.1866:
+    median 0.783, lowest 0.716, highest 0.820, still rising by 0.013 per 200,000 steps. So 0.1866 is either
+    below what weight decay 0.3 can reach from a stuck network or needs several million more steps; these runs
+    do not tell which.
+
+**Does the gain last when the setting goes back?** A second stage took the networks as seven of the conditions
+had left them and continued each for 300,000 steps under the long runs' own settings (weight decay 1, eps 1e-8,
+full batch). Fraction 0.1993, medians of 8 networks; "J" is J at the end relative to the stuck network the
+chain started from, both scored at the long runs' settings:
+
+| first changed to | stuck | after the change | back at the original settings (lowest–highest) | J against the stuck network | lower in | single-frequency neurons (stuck: 214) |
+|---|---|---|---|---|---|---|
+| wd 0.3 | 0.466 | 0.943 | **0.800** (0.78–0.89) | -4.0% | 8 of 8 | 274 |
+| wd 3 | 0.466 | 0.083 | **0.613** (0.54–0.74) | -1.9% | 8 of 8 | 240 |
+| eps 1e-10 | 0.466 | 0.557 | **0.537** (0.37–0.71) | -0.8% | 8 of 8 | 222 |
+| eps 1e-6 | 0.466 | 0.414 | **0.555** (0.42–0.70) | -1.0% | 8 of 8 | 228 |
+| batch 1/4 | 0.466 | 0.668 | **0.740** (0.66–0.83) | -2.9% | 8 of 8 | 258 |
+| batch 1/16 | 0.466 | 0.442 | **0.881** (0.81–0.93) | -5.3% | 8 of 8 | 310 |
+| noise 30% | 0.466 | 0.617 | **0.617** (0.54–0.76) | -1.6% | 8 of 8 | 236 |
+
+Fraction 0.1866, the same:
+
+| first changed to | stuck | after the change | back at the original settings (lowest–highest) | J against the stuck network | lower in | single-frequency neurons (stuck: 152) |
+|---|---|---|---|---|---|---|
+| wd 0.3 | 0.066 | 0.654 | **0.288** (0.19–0.43) | -4.1% | 8 of 8 | 204 |
+| wd 3 | 0.066 | 0.007 | **0.127** (0.07–0.28) | -2.0% | 8 of 8 | 174 |
+| eps 1e-10 | 0.066 | 0.080 | **0.080** (0.04–0.19) | -0.6% | 8 of 8 | 158 |
+| eps 1e-6 | 0.066 | 0.053 | **0.092** (0.04–0.18) | -0.9% | 8 of 8 | 162 |
+| batch 1/4 | 0.066 | 0.155 | **0.191** (0.14–0.30) | -3.0% | 8 of 8 | 186 |
+| batch 1/16 | 0.066 | 0.047 | **0.452** (0.36–0.57) | -5.9% | 8 of 8 | 238 |
+| noise 30% | 0.066 | 0.127 | **0.127** (0.05–0.29) | -1.9% | 8 of 8 | 170 |
+
+27. **Part of the gain from weight decay 0.3 is lost on the way back, and every detour ends above the stuck
+    state.** Back at weight decay 1 the weight-decay-0.3 networks at 0.1993 fall from 0.943 to 0.755 within
+    10,000 steps and settle at 0.800: the extra charge on large weights returns (1.11 → 1.39 times an L2
+    penalty), the single-frequency neurons lose weight again (squared norm 48.5 → 34.7) and the others regain it
+    (8.2 → 16.3). They still end 0.33 above where they were stuck. At 0.1866 more is lost (0.654 → 0.288,
+    against 0.066 stuck). Every other detour also ends above the stuck state, in both fractions, including
+    the ones that had made things worse: weight decay 3 and back ends at 0.613 and 0.127, a hundred times
+    stronger penalty and back at 0.555 and 0.092. The best is the noisiest: minibatches of a sixteenth, which
+    had left test accuracy at 0.442 and 0.047, end at 0.881 and 0.452 once the full batch returns, with 310 and
+    238 single-frequency neurons. A network that only got a kick stays exactly where the kick left it (0.617,
+    0.127), which shows these end states are resting points, not slow drifts. All rows are settled
+    (fixed-point error at most 0.002; at 0.1993, weight decay 3 and back was still rising by 0.007 per 60,000
+    steps).
+28. **Among the resting points of one training setup, lower J means higher test accuracy.** Take every end state
+    reached under the long runs' own settings from the eight stuck networks at 0.1993: 96 of them (kicks of
+    three sizes, two larger learning rates, seven detours and back). The amount by which J ends below the stuck
+    network and the test accuracy gained over it have a rank correlation of -0.99. Inside a single condition,
+    across its eight networks, it is -0.74 to -0.98. The medians fall in one order: J lower by 0.3%, 0.6%,
+    0.8%, 1.0%, 1.6%, 1.9%, 2.9%, 4.0% and 5.3% goes with test accuracy 0.488, 0.522, 0.537, 0.555, 0.617,
+    0.613, 0.740, 0.800 and 0.881, about 0.08 of test accuracy per percent of J. The cut networks continue the
+    line: J 10% lower, test accuracy 1.00 (`runs/orcd_step5/unstick/fixed_points_p97_f0.1993.png`). At 0.1866
+    the medians are in the same order (J lower by 0.0% to 5.9% goes with 0.066 to 0.452; cut network 13% lower
+    at 1.00) and the rank correlation over the 96 end states is -0.96, but inside a single condition it is weak
+    (+0.29 to -0.83): there the eight networks differ more by their training pairs than by how far they moved.
+    How a network got to its resting point does not seem to matter for this, only how low the point is. So the
+    quantity AdamW descends ranks the solutions on a training set by how well they generalize, and the stuck
+    network is at a poor resting point of it, the highest of all those found here. Training accuracy is 1.000
+    at every one of these points and the loss is about 8% of J, so nearly all of the difference is the price
+    of the weights.
+
+**What this changes.**
+
+- Below the fresh-network boundary, training does not stall for lack of time. It ends at a stationary point of
+  the objective AdamW descends (finding 16), which is why the long runs of the first follow-up stopped moving
+  and why no learning rate helps (finding 19).
+- The same objective has better stationary points on the same training pairs, and it ranks them correctly: the
+  lower J, the higher the test accuracy, up to the cut network that generalizes fully (findings 17 and 28). So
+  between the two boundaries the failure is one of search, not of what the objective prefers.
+- Where the search ends up depends on the shape of AdamW's built-in penalty: the cap 1 / wd on single weights
+  (findings 20, 21, 24). That makes the fresh-network boundary a property of the optimizer settings and not
+  only of p and the train fraction. Step 5's boundaries were all measured at weight decay 1.
+- A detour through noise or another setting, then back, leaves a network at a lower stationary point than the
+  one it started from in every case tried (finding 27). The stuck state is not a deep trap, but none of the
+  detours reached 0.95 under the original settings.
+
+**Limits.** One p (97), one width (512), 8 networks per fraction and condition (4 training sets x 2 inits),
+and only two fractions for the full set of conditions. Adam's running averages were restarted from zero at
+every stage (the controls show no effect of that). 500,000 steps were not enough for the conditions that
+moved: weight decay 0.3 and the minibatch conditions were still rising, and the 0.1866 networks still are
+after 1,500,000 steps. The fixed-point condition is exact only for full-batch training; it was checked on the
+output weights, and on the input weights only in the median because of the ReLU kinks (finding 16). "J is what
+AdamW descends" is shown for a settled step (tests/test_stationary.py), not proved for a whole trajectory. J
+compares stationary points only under one setting of weight decay and eps; it says nothing across settings.
+Findings 23 and 24 say what changes when a network leaves the stuck state, not why a fresh network arrives
+there. Findings 24 and 25 are from unfinished runs. Not run: fresh networks at weight decay 0.3 (does the
+boundary itself move?), other p, and whether the cut boundary depends on weight decay.
+
+**Runs.** 528 continued networks so far, all on the cluster's L40S GPUs: the 12 conditions at two fractions
+(192, finished, 500,000 steps), the second stage back to the original settings (112, finished, 300,000
+steps), weight decay 0.3 continued for 1,000,000 steps (16, finished), bound only / strength only (32, about
+two thirds done), and more weight decay values at four fractions (176, about one seventh done). 6.3 GPU-hours
+by the scheduler's records up to this point, counting attempts that were requeued; the first estimate was 5
+for the 12 conditions alone. Queued and not started beyond their first minutes: the rest of the two unfinished
+batches, fresh networks at weight decay 0.3 for seven fractions, and ungrokking at p = 401. One job was
+cancelled after three minutes because CUDA did not start on its node and training had fallen back to the CPU;
+`pick_device` in `grokpred/train.py` now raises in that case instead of falling back.
 
 ## Step 6: how many frequencies does the network use?
 
