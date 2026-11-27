@@ -1,7 +1,7 @@
-"""Cross-entropy written three ways, plus the margin diagnostics.
+"""Cross-entropy written three ways, squared error, and the margin diagnostics.
 
-All three give the same loss value in exact arithmetic. They differ only in floating-point
-behaviour once a training example is fit with a large margin.
+The three cross-entropy forms give the same loss value in exact arithmetic. They differ only in
+floating-point behaviour once a training example is fit with a large margin.
 
 "Softmax collapse" (Prieto et al. 2025): define the margin of an example as
     m = z_y - logsumexp_{j != y} z_j            (correct logit vs. a soft max of the others)
@@ -19,6 +19,11 @@ kernel's summation order, i.e. on the device. In float64 the same thing happens 
   margin  : cross-entropy = softplus(-m), computed in the logits' dtype. Its correct-class gradient
             is -sigmoid(-m) ~= -e^-m with full relative precision, so there is no cliff until exp
             underflows (m ~ 100 in float32, ~700 in float64) (Barron et al. 2026).
+
+  mse     : a different objective, not another way to write cross-entropy: squared distance between
+            the p outputs and the one-hot target, |z - onehot(y)|^2. Cross-entropy can always be
+            lowered by making the correct output larger; squared error is smallest when the correct
+            output is exactly 1 and the others exactly 0, so nothing pushes the outputs to grow.
 """
 import torch
 import torch.nn.functional as F
@@ -52,6 +57,9 @@ def training_loss(kind: str, logits, y, w=None):
         per = per_example_ce(logits.double(), y)
     elif kind == "margin":
         per = F.softplus(-margins(logits, y))
+    elif kind == "mse":
+        target = F.one_hot(y, logits.shape[-1]).to(logits.dtype)   # [R, n, p]: 1 at the correct class, 0 elsewhere
+        per = ((logits - target) ** 2).sum(-1)                     # summed over the p outputs -> [R, n]
     else:
         raise ValueError(f"unknown loss kind {kind!r}")
     if w is None:

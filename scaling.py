@@ -29,12 +29,20 @@ Two follow-ups reuse this driver with other options:
       --steps 150000 --patience 0 --resume --snaps 18000 36000 75000
 --resume keeps a checkpoint, so a job that hits the cluster's time limit or is preempted can be submitted
 again and continues where it stopped.
+
+Three knobs move one setting away from step 2's and put it in the file name, so runs with different
+settings can share a folder:
+  --wd 0.3            another weight decay                                  -> ..._wd0.3
+  --loss mse          squared error instead of cross-entropy                -> ..._mse
+  --init_scale 0.5    every starting weight multiplied by this number       -> ..._init0.5
+                      (both layers, so the starting outputs are scaled by its square)
 """
 import argparse
 
 from grokpred.train import train_batch
 
 WD, EPS, LR = 1.0, 1e-8, 1e-3
+LOSS = "margin"            # cross-entropy in its margin form (grokpred/losses.py)
 
 
 def scaled_width(p: int) -> int:
@@ -48,8 +56,10 @@ def replicas_for(n_masks: int, n_inits: int, wd: float = WD):
             for m in range(n_masks) for i in range(n_inits)]
 
 
-def run_name(p: int, width: int, frac: float, wd: float = WD) -> str:
-    return f"p{p}_w{width}_f{frac:.4f}" + ("" if wd == WD else f"_wd{wd:g}")
+def run_name(p: int, width: int, frac: float, wd: float = WD, loss: str = LOSS, init_scale: float = 1.0) -> str:
+    """File name of one batch. A setting left at its default adds nothing, so earlier runs keep their names."""
+    return (f"p{p}_w{width}_f{frac:.4f}" + ("" if wd == WD else f"_wd{wd:g}") + ("" if loss == LOSS else f"_{loss}")
+            + ("" if init_scale == 1.0 else f"_init{init_scale:g}"))
 
 
 def main():
@@ -60,6 +70,10 @@ def main():
     ap.add_argument("--masks", type=int, default=4)
     ap.add_argument("--inits", type=int, default=4)
     ap.add_argument("--wd", type=float, default=WD)
+    ap.add_argument("--loss", default=LOSS, choices=["margin", "mse"],
+                    help="margin = cross-entropy (every run so far); mse = squared error against the one-hot target")
+    ap.add_argument("--init_scale", type=float, default=1.0,
+                    help="multiply every starting weight by this number (1 = PyTorch's default initialization)")
     ap.add_argument("--steps", type=int, default=100_000)
     ap.add_argument("--patience", type=int, default=5000,
                     help="stop once every run has kept test accuracy >= 0.95 for this many steps; 0 = train to --steps")
@@ -74,9 +88,9 @@ def main():
 
     width = a.width or scaled_width(a.p)
     n_masks, n_inits = (2, 2) if a.smoke else (a.masks, a.inits)
-    cfg = dict(p=a.p, width=width, frac=a.frac, steps=a.steps, betas=[0.9, 0.98], init_scale=1.0,
-               experiment="scaling", loss="margin", dtype="float32", n_masks=n_masks, n_inits=n_inits)
-    out = f"{a.out}/{run_name(a.p, width, a.frac, a.wd)}" + ("_smoke" if a.smoke else "")
+    cfg = dict(p=a.p, width=width, frac=a.frac, steps=a.steps, betas=[0.9, 0.98], init_scale=a.init_scale,
+               experiment="scaling", loss=a.loss, dtype="float32", n_masks=n_masks, n_inits=n_inits)
+    out = f"{a.out}/{run_name(a.p, width, a.frac, a.wd, a.loss, a.init_scale)}" + ("_smoke" if a.smoke else "")
     meta = train_batch(cfg, replicas_for(n_masks, n_inits, a.wd), out, device=a.device, log_every=a.log_every,
                        stop_rule={"threshold": 0.95, "patience": a.patience} if a.patience > 0 else None,
                        snapshot_steps=a.snaps, resume=a.resume)

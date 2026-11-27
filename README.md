@@ -56,6 +56,9 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   the objective those fixed points belong to between stuck and cut networks.
   `analyze_wd.py`: networks trained from scratch at another weight decay (`scaling_sweep.py ... -- --wd 0.3`),
   beside the long runs at weight decay 1.
+  `scaling.py` also takes `--loss mse` (squared error against the one-hot target instead of cross-entropy) and
+  `--init_scale` (every starting weight multiplied by a number); `analyze_knobs.py` compares such runs with
+  step 5's at the same fractions and step budget. Written and tested 2026-11-27; no results from them yet.
 - `analyze_freq.py`: step 6, how many frequencies a trained network uses (from saved final weights).
   `freq.py`: ReLU against quadratic activation, AdamW against SGD with an L2 penalty; `analyze_freq2.py`:
   its summary. `analyze_freq_p.py`: the same measures on step 5's networks, against p and width.
@@ -69,6 +72,7 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   perturbed), resuming from a checkpoint (the continued run matches an uninterrupted one), starting from saved
   weights, minibatches, and the test-set evaluation in slices that large p needs.
   `tests/test_stationary.py`: the fixed-point condition on a tiny network trained until it stops.
+  `tests/test_knobs.py`: the squared-error loss by hand, the initialization scale, and their file names.
 - `tests/test_equivalence.py`: the batched code against grok.py. `python -m pytest -q tests`; the three
   comparisons with grok.py run only when `$GROK_PY` points to that script, and are skipped otherwise.
 

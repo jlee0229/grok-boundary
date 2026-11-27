@@ -17,11 +17,19 @@ import subprocess
 import sys
 import time
 
-from scaling import WD, run_name, scaled_width
+from scaling import LOSS, WD, run_name, scaled_width
 
 
-def is_done(out, p, width, frac, wd=WD):
-    path = f"{out}/{run_name(p, width, frac, wd)}.json"
+def knobs(extra):
+    """The settings that scaling.py puts into the file name, read from the arguments passed on to it:
+    {"wd": ..., "loss": ..., "init_scale": ...} (a setting that is not given keeps scaling.py's default)."""
+    def value(flag, default, kind):
+        return kind(extra[extra.index(flag) + 1]) if flag in extra else default
+    return dict(wd=value("--wd", WD, float), loss=value("--loss", LOSS, str), init_scale=value("--init_scale", 1.0, float))
+
+
+def is_done(out, p, width, frac, **kn):
+    path = f"{out}/{run_name(p, width, frac, **kn)}.json"
     return os.path.exists(path) and json.load(open(path)).get("complete") is True
 
 
@@ -37,16 +45,15 @@ def main():
     extra = [x for x in a.rest if x != "--"]
     width = a.width or scaled_width(a.p)
     os.makedirs(a.out, exist_ok=True)
-    # scaling.py puts a weight decay other than the default into the file name, so look for that name here too
-    wd = float(extra[extra.index("--wd") + 1]) if "--wd" in extra else WD
+    kn = knobs(extra)          # scaling.py puts these settings into the file name, so look for that name here too
 
-    pending = [f for f in sorted(a.fracs) if not is_done(a.out, a.p, width, f, wd)]
+    pending = [f for f in sorted(a.fracs) if not is_done(a.out, a.p, width, f, **kn)]
     print(f"p={a.p} width={width}: {len(pending)} of {len(a.fracs)} fractions to run: {pending}", flush=True)
     active, failed, t0 = {}, [], time.time()
     while pending or active:
         while pending and len(active) < a.workers:
             f = pending.pop(0)
-            log = open(f"{a.out}/{run_name(a.p, width, f, wd)}.log", "w")
+            log = open(f"{a.out}/{run_name(a.p, width, f, **kn)}.log", "w")
             cmd = [sys.executable, "-u", "scaling.py", "--p", str(a.p), "--width", str(width), "--frac", str(f),
                    "--out", a.out] + extra
             active[f] = (subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT), log)
