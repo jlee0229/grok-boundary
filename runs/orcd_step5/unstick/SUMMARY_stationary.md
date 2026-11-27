@@ -70,6 +70,8 @@ J at the start is the network it started from, scored with the condition's own w
 | 97 | 0.1866 _back | after batch 1/16: control | 761.3 | 97.1 | -664.51 | 8 of 8 | 0.0007 | 0.66 | 0.047 | 0.452 |
 | 97 | 0.1866 _back | after noise 30%: control | 101.4 | 101.3 | -0.00 | 7 of 8 | 0.0002 | 0.68 | 0.127 | 0.127 |
 | 97 | 0.1866 _more | after wd 0.3: wd 0.3 | 25.5 | 25.1 | -0.32 | 8 of 8 | 0.0023 | 0.32 | 0.654 | 0.783 |
+| 97 | 0.1866 _shape | bound only | 83.6 | 79.3 | -4.14 | 8 of 8 | 0.0073 | 0.32 | 0.066 | 0.572 |
+| 97 | 0.1866 _shape | strength only | 36.4 | 33.7 | -2.68 | 8 of 8 | 0.0003 | 0.70 | 0.066 | 0.071 |
 | 97 | 0.1993 | control | 101.9 | 101.9 | -0.00 | 5 of 8 | 0.0002 | 0.68 | 0.466 | 0.466 |
 | 97 | 0.1993 | lr x3 | 101.9 | 101.9 | +0.00 | 1 of 8 | 0.0006 | 0.68 | 0.466 | 0.472 |
 | 97 | 0.1993 | lr x10 | 101.9 | 101.8 | +0.01 | 3 of 8 | 0.0022 | 0.68 | 0.466 | 0.473 |
@@ -90,6 +92,8 @@ J at the start is the network it started from, scored with the condition's own w
 | 97 | 0.1993 _back | after batch 1/16: control | 373.5 | 96.4 | -277.10 | 8 of 8 | 0.0005 | 0.65 | 0.442 | 0.881 |
 | 97 | 0.1993 _back | after noise 30%: control | 100.3 | 100.3 | -0.00 | 7 of 8 | 0.0002 | 0.67 | 0.617 | 0.617 |
 | 97 | 0.1993 _more | after wd 0.3: wd 0.3 | 25.2 | 24.9 | -0.23 | 8 of 8 | 0.0009 | 0.30 | 0.943 | 0.971 |
+| 97 | 0.1993 _shape | bound only | 82.6 | 78.6 | -3.92 | 8 of 8 | 0.0068 | 0.30 | 0.466 | 0.908 |
+| 97 | 0.1993 _shape | strength only | 36.0 | 33.3 | -2.67 | 8 of 8 | 0.0003 | 0.69 | 0.466 | 0.492 |
 
 Where the weight sits, same batches (medians over the networks; a neuron's squared norm = its input and output weights together; "share" = the part of all squared weight that is in single-frequency neurons; surcharge = a single-frequency neuron's penalty divided by what a plain L2 penalty would charge, under the condition's settings):
 
@@ -115,6 +119,8 @@ Where the weight sits, same batches (medians over the networks; a neuron's squar
 | 97 | 0.1866 _back | after batch 1/16: control | 195 | 238 | 27.3 | 35.0 | 17.8 | 18.4 | 0.48 | 0.62 | 1.39 | 0.452 |
 | 97 | 0.1866 _back | after noise 30%: control | 170 | 170 | 39.1 | 39.1 | 21.0 | 21.0 | 0.48 | 0.48 | 1.42 | 0.127 |
 | 97 | 0.1866 _more | after wd 0.3: wd 0.3 | 192 | 218 | 54.6 | 50.9 | 12.7 | 10.9 | 0.72 | 0.77 | 1.12 | 0.783 |
+| 97 | 0.1866 _shape | bound only | 152 | 184 | 40.4 | 51.9 | 21.9 | 12.3 | 0.44 | 0.70 | 1.12 | 0.572 |
+| 97 | 0.1866 _shape | strength only | 152 | 154 | 40.4 | 43.1 | 21.9 | 23.8 | 0.44 | 0.44 | 1.45 | 0.071 |
 | 97 | 0.1993 | control | 214 | 214 | 38.2 | 38.2 | 19.0 | 19.0 | 0.59 | 0.59 | 1.42 | 0.466 |
 | 97 | 0.1993 | lr x3 | 214 | 216 | 38.2 | 38.1 | 19.0 | 19.0 | 0.59 | 0.59 | 1.42 | 0.472 |
 | 97 | 0.1993 | lr x10 | 214 | 216 | 38.2 | 38.0 | 19.0 | 19.0 | 0.59 | 0.59 | 1.42 | 0.473 |
@@ -135,10 +141,12 @@ Where the weight sits, same batches (medians over the networks; a neuron's squar
 | 97 | 0.1993 _back | after batch 1/16: control | 266 | 310 | 28.1 | 32.6 | 17.5 | 15.6 | 0.63 | 0.76 | 1.37 | 0.881 |
 | 97 | 0.1993 _back | after noise 30%: control | 236 | 236 | 36.8 | 36.7 | 18.2 | 18.2 | 0.63 | 0.63 | 1.41 | 0.617 |
 | 97 | 0.1993 _more | after wd 0.3: wd 0.3 | 256 | 282 | 48.5 | 44.9 | 8.2 | 7.0 | 0.85 | 0.88 | 1.11 | 0.971 |
+| 97 | 0.1993 _shape | bound only | 214 | 242 | 38.2 | 46.3 | 19.0 | 8.2 | 0.59 | 0.83 | 1.11 | 0.908 |
+| 97 | 0.1993 _shape | strength only | 214 | 216 | 38.2 | 40.7 | 19.0 | 20.8 | 0.59 | 0.59 | 1.43 | 0.492 |
 
-p = 97, fraction 0.1993: over all 160 end states, the rank correlation between the share of squared weight in single-frequency neurons and test accuracy is +0.91.
+p = 97, fraction 0.1993: over all 176 end states, the rank correlation between the share of squared weight in single-frequency neurons and test accuracy is +0.92.
 
-p = 97, fraction 0.1866: over all 160 end states, the rank correlation between the share of squared weight in single-frequency neurons and test accuracy is +0.94.
+p = 97, fraction 0.1866: over all 176 end states, the rank correlation between the share of squared weight in single-frequency neurons and test accuracy is +0.95.
 
 ## End states under the long runs' own settings, beside the stuck network each came from
 

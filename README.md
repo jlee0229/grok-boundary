@@ -1036,19 +1036,26 @@ infinite.
     together (to 47.8 and 25.8) and leaves the share where it was (0.58). The cut network gets to a share of
     0.96 another way, with twice as many, lighter neurons (finding 17). Over all 96 end states of a fraction,
     the share has a rank correlation of +0.78 (0.1993) and +0.88 (0.1866) with test accuracy.
-24. **What matters about weight decay is the cap it puts on single weights, not the strength of the penalty**
-    (interim: 190,000 and 210,000 of 300,000 steps; the job gave way to other jobs on the account and is
-    queued to finish). Lower weight decay does two things to R: it weakens it for all weights (for small
-    weights its size is eps x wd), and it moves the bound 1 / wd outward, which removes the extra charge on
-    large weights. Two conditions change one at a time. "Bound only" is weight decay 0.3 with eps raised to
+24. **What matters about weight decay is the cap it puts on single weights, not the strength of the penalty.**
+    Lower weight decay does two things to R: it weakens it for all weights (for small weights its size is
+    eps x wd), and it moves the bound 1 / wd outward, which removes the extra charge on large weights. Two
+    conditions change one at a time, for 300,000 steps. "Bound only" is weight decay 0.3 with eps raised to
     3.3e-8, so eps x wd stays at the long runs' 1e-8. "Strength only" is weight decay 1 with eps 3e-9, so
-    eps x wd is what weight decay 0.3 gives and the bound stays at 1. Bound only moves the stuck networks
-    almost as weight decay 0.3 does: after 100,000 steps 0.466 → 0.854 at fraction 0.1993 (weight decay 0.3:
-    0.869) and 0.066 → 0.403 at 0.1866 (0.425); at the last step logged 0.888 and 0.503, still rising.
-    Strength only does nothing: 0.487 and 0.069 after 100,000 steps, 0.490 and 0.070 at the last step,
-    flat. Together with finding 21 (a hundred times weaker penalty, same bound: little change) this says the
-    stuck state is held by the extra price AdamW puts on weights near 1 / wd, which at weight decay 1 falls
-    on the heavy single-frequency neurons (finding 23).
+    eps x wd is what weight decay 0.3 gives and the bound stays at 1.
+
+    | condition | fraction 0.1993: before → after (lowest–highest) | fraction 0.1866: before → after (lowest–highest) |
+    |---|---|---|
+    | bound only | 0.466 → **0.908** (0.88–0.94) | 0.066 → **0.572** (0.39–0.70) |
+    | strength only | 0.466 → 0.492 (0.37–0.66) | 0.066 → 0.071 (0.03–0.17) |
+
+    Bound only moves the stuck networks as weight decay 0.3 does, step for step: at 0.1993, 0.854 against
+    0.869 after 100,000 steps and 0.903 against 0.915 after 261,000; at 0.1866, 0.403 against 0.425 and 0.550
+    against 0.564. It shifts weight the same way (numbers for 0.1993): single-frequency
+    neurons 38.2 → 46.3 in squared norm, the others 19.0 → 8.2, share 0.59 → 0.83. Strength only does nothing:
+    test accuracy flat, both kinds of neuron a little heavier, share unchanged at 0.59. Together with finding 21
+    (a hundred times weaker penalty, same bound: little change) this says the stuck state is held by the
+    extra price AdamW puts on weights near 1 / wd, which at weight decay 1 falls on the heavy single-frequency
+    neurons (1.42 times an L2 penalty; 1.11 times under bound only).
 25. **The effect of weight decay is graded** (interim: 60,000 to 70,000 of 500,000 steps for the values other
     than 0.3, 1 and 3, queued to finish; all values compared at the same step). Median test accuracy 68,000
     steps after the change, for weight decay 0.1, 0.2, 0.3, 0.5, 0.7, 1, 2, 3: at fraction 0.1993, 0.882,
@@ -1145,16 +1152,16 @@ output weights, and on the input weights only in the median because of the ReLU 
 AdamW descends" is shown for a settled step (tests/test_stationary.py), not proved for a whole trajectory. J
 compares stationary points only under one setting of weight decay and eps; it says nothing across settings.
 Findings 23 and 24 say what changes when a network leaves the stuck state, not why a fresh network arrives
-there. Findings 24 and 25 are from unfinished runs. Not run: fresh networks at weight decay 0.3 (does the
+there. Finding 25 is from unfinished runs. Not run: fresh networks at weight decay 0.3 (does the
 boundary itself move?), other p, and whether the cut boundary depends on weight decay.
 
 **Runs.** 528 continued networks so far, all on the cluster's L40S GPUs: the 12 conditions at two fractions
 (192, finished, 500,000 steps), the second stage back to the original settings (112, finished, 300,000
-steps), weight decay 0.3 continued for 1,000,000 steps (16, finished), bound only / strength only (32, about
-two thirds done), and more weight decay values at four fractions (176, about one seventh done). 6.3 GPU-hours
-by the scheduler's records up to this point, counting attempts that were requeued; the first estimate was 5
-for the 12 conditions alone. Queued and not started beyond their first minutes: the rest of the two unfinished
-batches, fresh networks at weight decay 0.3 for seven fractions, and ungrokking at p = 401. One job was
+steps), weight decay 0.3 continued for 1,000,000 steps (16, finished), bound only / strength only (32,
+finished, 300,000 steps), and more weight decay values at four fractions (176, about one seventh done). 6.7
+GPU-hours by the scheduler's records up to this point, counting attempts that were requeued; the first
+estimate was 5 for the 12 conditions alone. Queued: the rest of the weight decay values, fresh networks at
+weight decay 0.3 for seven fractions, and ungrokking at p = 401. One job was
 cancelled after three minutes because CUDA did not start on its node and training had fallen back to the CPU;
 `pick_device` in `grokpred/train.py` now raises in that case instead of falling back.
 
