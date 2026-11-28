@@ -13,7 +13,7 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
 | 2. Locate the boundary | Where is P(grok) ≈ 0.5 as a function of train fraction, and does it move with the step budget? | done: sharp boundary following a delay law, f_c ≈ 0.19 (see "Step 2 results"); the law holds up to about 100,000 steps, and after millions of steps the boundary is at 0.219, not at f_c (see "Step 5 follow-up results") |
 | 3. Crossed variance decomposition | How much outcome variance comes from the split, the init, their interaction, and numerics (thread count, device, one-bit flips)? | done: spread is 95% deterministic, mostly mask-x-init, and very sensitive to single training pairs (see "Step 3 results") |
 | 4. Predicting single runs | Do statistics of the init and the split predict the outcome on held-out splits/inits? | changed after step 3 (see "What this means for step 4"): done: per-neuron periodicity at step 500 already predicts t95 (R² 0.33), 0.59 by step 3,000; about 35% of the spread is a deterministic deviation that changes with any single training pair (see "Step 4 results"); follow-up: that deviation is set in the first few hundred steps, and early weights recover up to 29% of it (see "Step 4 follow-up"); 12 richer sets of early features recover no more (see "Step 4 follow-up, part C") |
-| 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | done: no single power law. The fitted critical fraction falls like p^-0.7 to p^-0.8 below p = 97 and like p^-1/2 (about 1.9/√p) from p = 97 to 401; a boundary at a fixed step budget is that plus a budget-dependent offset, so its exponent ranges from −0.15 to −0.8 with budget, p and width (see "Step 5 results"); follow-up: trained for millions of steps, runs below the boundary stop at a partial test accuracy and the boundary stops moving, above the fitted critical fraction, while a network that has already grokked keeps generalizing on much less data. The two boundaries scale differently: what a fresh network needs falls like p^-1/2 (about 2.2/√p), what a grokked network can keep falls about like ln p / p (3.5·ln p / p over p = 31–197; at p = 401 an unfinished run has it at 0.054 so far, where that line gives 0.052), so the gap between them widens with p (see "Step 5 follow-up results"); follow-up 2: a stuck network sits at a fixed point of AdamW, a poor one of an objective that has better ones on the same training pairs, and the fresh-network boundary depends on weight decay: 0.219 of the pairs at weight decay 1, about 0.198 at 0.3 for p = 97 (see "Step 5 follow-up 2") |
+| 5. f_c(p) scaling | Which of the competing critical-fraction scalings does each measurement track? | done: no single power law. The fitted critical fraction falls like p^-0.7 to p^-0.8 below p = 97 and like p^-1/2 (about 1.9/√p) from p = 97 to 401; a boundary at a fixed step budget is that plus a budget-dependent offset, so its exponent ranges from −0.15 to −0.8 with budget, p and width (see "Step 5 results"); follow-up: trained for millions of steps, runs below the boundary stop at a partial test accuracy and the boundary stops moving, above the fitted critical fraction, while a network that has already grokked keeps generalizing on much less data. The two boundaries scale differently: what a fresh network needs falls like p^-1/2 (about 2.2/√p), what a grokked network can keep falls about like ln p / p (3.5·ln p / p over p = 31–197; at p = 401 an unfinished run has it at 0.054 so far, where that line gives 0.052), so the gap between them widens with p (see "Step 5 follow-up results"); follow-up 2: a stuck network sits at a fixed point of AdamW, a poor one of an objective that has better ones on the same training pairs, and the fresh-network boundary depends on weight decay: 0.219 of the pairs at weight decay 1, about 0.198 at 0.3 for p = 97 (see "Step 5 follow-up 2"); follow-up 3 (started): at p = 31 a fresh network trained with squared error instead of cross-entropy groks down to 0.40 of the pairs within 50,000 steps, where cross-entropy needs 0.45 after 3,000,000, and a 4 times larger starting scale moves the boundary by 1–2% (see "Step 5 follow-up 3") |
 | 6. Frequency-count invariants | Does weight decay pick Θ(log p) frequencies as the corrected tensor math predicts? | done: not in this network. ReLU networks end up using every frequency they have neurons for, under AdamW (p = 31–401; at large p the last ones take 50,000–100,000 steps after grokking) and under SGD with L2 (p ≤ 97); with 2.6 neurons per frequency they stop at about four fifths; a quadratic network under SGD with L2 keeps a minority (8–30 for p = 31–401) (see "Step 6") |
 
 ## Code
@@ -58,7 +58,7 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   beside the long runs at weight decay 1.
   `scaling.py` also takes `--loss mse` (squared error against the one-hot target instead of cross-entropy) and
   `--init_scale` (every starting weight multiplied by a number); `analyze_knobs.py` compares such runs with
-  step 5's at the same fractions and step budget. Written and tested 2026-11-27; no results from them yet.
+  step 5's, or with the long runs, at the same fractions and step budget (step 5 follow-up 3).
 - `analyze_freq.py`: step 6, how many frequencies a trained network uses (from saved final weights).
   `freq.py`: ReLU against quadratic activation, AdamW against SGD with an L2 penalty; `analyze_freq2.py`:
   its summary. `analyze_freq_p.py`: the same measures on step 5's networks, against p and width.
@@ -928,7 +928,8 @@ ungrokking has 2 networks and 30,000 steps after the cut so far (not finished), 
 boundary had not settled. The statements about scaling
 rest on three or four values of p under two width rules (512 units at p = 31 and 97, width proportional to p
 above), and every boundary is a linear interpolation between two fractions 5–17% apart. Squared-error loss and
-the initialization scale, the review's other two knobs, were not run.
+the initialization scale, the review's other two knobs, were not run here (they are the subject of follow-up 3
+below).
 
 ### Step 5 follow-up 2: why a fresh network gets stuck, and what moves it (started 2026-11-26)
 
@@ -1277,6 +1278,97 @@ later). Ungrokking at p = 401 (16 networks: 2 never cut and 14 cut copies): 4.6 
 80,000 steps, at 5.3 steps per second; paused there, to be stopped at 150,000. One job was
 cancelled after three minutes because CUDA did not start on its node and training had fallen back to the CPU;
 `pick_device` in `grokpred/train.py` now raises in that case instead of falling back.
+
+### Step 5 follow-up 3: squared-error loss and initialization scale (started 2026-11-27)
+
+Every run so far used cross-entropy and PyTorch's default initialization. The review named both as knobs that
+could move the boundary. This follow-up changes one of them at a time and leaves everything else as in step 5
+(`scaling.py --loss mse`, `scaling.py --init_scale x`; `analyze_knobs.py`):
+
+- *Squared error*: the loss is the squared distance between the p outputs and the one-hot target, summed over
+  the outputs and averaged over the training pairs. Cross-entropy can always be lowered by making the correct
+  output larger; squared error is smallest when the correct output is exactly 1 and the others exactly 0.
+- *Initialization scale*: every starting weight is multiplied by 0.25 or by 4 (both layers, so the starting
+  outputs are scaled by 1/16 or by 16).
+
+**Predictions, written down before the runs.**
+
+- Initialization scale: no fraction changes between grokking and not, and the time to 0.95 shifts by less
+  than 2,500 steps. Reason given: AdamW's decay shrinks every weight by 0.1% per step, so the starting scale
+  should be forgotten within a few thousand steps (ln 4 / 0.001 = 1,400).
+- Squared error: the boundary moves up, by more than one step of the fraction grid (low confidence). A
+  4-network check at p = 31 with 70% of the pairs, made to see that squared error trains at all at weight decay
+  1, then showed it generalizing sooner there (test accuracy 0.80 at step 1,000, against 0.05 with
+  cross-entropy), so by the time the pilot started this was no longer a blind guess.
+
+**Pilot at p = 31 (2026-11-27).** 512 units, weight decay 1, 4 masks x 4 inits = 16 networks per fraction (the
+same training pairs and starting weights as 16 of step 5's 64), 50,000 steps with step 5's early stop, on a
+laptop CPU. The baseline is step 5's runs at the same fractions, read at step 50,000. As a control, one
+fraction (0.4774) was run again with nothing changed: 16 of 16 reach 0.95, median step 21,985, against 21,885
+for the same 16 seeds on the cluster's GPU (network by network the ratio has median 1.02, and 6 of 16 are
+sooner), so the machine makes no difference at this level. Full table: `runs/local_knobs_p31/SUMMARY_knobs.md`.
+
+Squared error against cross-entropy (median test accuracy and median first step at 0.95; the last two columns
+are the long runs of follow-up 1, 64 networks trained for 3,000,000 steps):
+
+| train fraction | squared error: reached 0.95 by 50,000 | test accuracy at 50,000 | median step to 0.95 | cross-entropy: reached 0.95 by 50,000 | test accuracy at 50,000 | median step to 0.95 | cross-entropy after 3,000,000 steps: reached 0.95 | end |
+|---|---|---|---|---|---|---|---|---|
+| 0.5324 | 16 of 16 | 1.000 | 4,912 | 64 of 64 | 0.992 | 8,087 | – | – |
+| 0.4994 | 16 of 16 | 1.000 | 6,445 | 64 of 64 | 0.977 | 13,767 | – | – |
+| 0.4774 | 16 of 16 | 1.000 | 8,502 | 64 of 64 | 0.980 | 23,485 | – | – |
+| 0.4544 | 16 of 16 | 1.000 | 11,273 | 5 of 64 | 0.931 | – | 51 of 64 | 0.959 |
+| 0.4315 | 16 of 16 | 0.998 | 14,606 | 0 of 64 | 0.764 | – | 0 of 64 | 0.863 |
+| 0.4039 | 16 of 16 | 0.991 (0.963–0.998) | 26,801 | 0 of 64 | 0.414 | – | 0 of 64 | 0.567 |
+| 0.35 | 0 of 16 | 0.547 (0.368–0.670) | – | not run | | | not run | |
+
+30. **With squared error a fresh network groks on less data, and sooner.** At 0.4315 and 0.4039 all 16
+    squared-error networks reach 0.95 within 50,000 steps; with cross-entropy none of 64 did in 3,000,000. The
+    boundary at 50,000 steps is at fraction 0.399 with squared error (an interpolation between 0.35 and
+    0.4039) against 0.463 with cross-entropy, and cross-entropy's boundary after 3,000,000 steps is 0.452. At
+    the fractions where both grok, squared error takes 0.62, 0.49 and 0.38 of the cross-entropy time (0.5324,
+    0.4994, 0.4774; sooner in 16 of 16 same-seed pairs at each), so the gain grows toward the boundary. At
+    0.35 the squared-error networks were still climbing when the run ended (median 0.335, 0.453, 0.547 at
+    30,000, 40,000 and 50,000 steps), so 0.399 is an upper limit for where their boundary ends up. That limit
+    equals the fraction down to which a grokked cross-entropy network keeps 0.95 at this p (0.399, finding
+    13); both numbers are interpolations inside brackets several percent wide, so the match is not more than
+    "about the same place". The prediction (up) was wrong. This fits follow-up 2's reading of the
+    cross-entropy boundary (findings 16–18, at p = 97): below it a good solution exists on the same training
+    pairs and the optimizer does not reach it. With another loss it does.
+
+Initialization scale (16 networks per fraction; "ratio" is the median over same-seed pairs of the time to 0.95
+divided by the baseline network's, "sooner" the number of pairs in which the changed network was first):
+
+| train fraction | scale 0.25: reached 0.95 by 50,000 | test accuracy at 50,000 | ratio (sooner) | scale 1, same seeds: reached | test accuracy at 50,000 | scale 4: reached | test accuracy at 50,000 | ratio (sooner) |
+|---|---|---|---|---|---|---|---|---|
+| 0.5324 | 16 of 16 | 0.998 | 1.01 (8 of 16) | 16 of 16 | 0.993 | 16 of 16 | 0.998 | 1.00 (9 of 16) |
+| 0.4994 | 16 of 16 | 0.984 | 1.05 (4 of 16) | 16 of 16 | 0.977 | 16 of 16 | 0.989 | 0.93 (11 of 16) |
+| 0.4774 | 16 of 16 | 0.970 | 1.25 (3 of 16) | 16 of 16 | 0.980 | 16 of 16 | 0.984 | 0.86 (13 of 16) |
+| 0.4544 | 0 of 16 | 0.920 | – | 3 of 16 (5 of all 64) | 0.939 | 11 of 16 | 0.951 | – |
+
+31. **A larger starting scale helps a little, and the help lasts.** Well above the boundary nothing changes.
+    Toward it the networks started at 4 times the scale get there sooner and those started at a quarter later
+    (at 0.4774: median step 19,435, 21,885 and 26,735 for scales 4, 1 and 0.25), and at 0.4544, 11 of 16
+    reach 0.95 within 50,000 steps at scale 4, 3 of 16 at scale 1 and none at scale 0.25. The boundary at
+    50,000 steps is at 0.468, 0.461 and 0.454 or lower (scale 4 has its median at 0.951 at the lowest fraction
+    run). That is a shift of 1–2% of the fraction for a factor of 4 in scale, against 14% or more for squared
+    error.
+    The prediction was right about fractions well above the boundary and wrong about the rest: a fraction
+    did change sides, the largest time shift is 4,850 steps, and the direction is the opposite of a delay from
+    waiting for large weights to decay. The shift grows with the grokking time instead of staying a fixed
+    number of steps, so the starting scale is not simply forgotten. The larger scale also fits the training
+    pairs sooner (median step about 100, against about 165 at scale 1 and 191 at scale 0.25). Why it helps
+    later is not known.
+
+**Limits.** One p (31), one width, one weight decay, 16 networks per fraction and 50,000 steps: these are
+boundaries at a fixed step budget, where a change in grokking time alone moves the boundary, not the
+boundaries after millions of steps that follow-ups 1 and 2 are about. For squared error the difference is
+large enough to say more (none of 64 cross-entropy networks reached 0.95 at 0.4039 and 0.4315 in 3,000,000
+steps); for the initialization scale it is not, and whether the long-run boundary moves at all is open.
+Squared error has one fraction below its boundary, not settled. The same runs at p = 97, to 2,000,000 steps,
+are on the cluster (added below when they finish).
+
+**Runs.** 256 networks at p = 31 on a laptop CPU (16 batches of 16: seven fractions with squared error, the
+control, and four fractions at each of the two scales), no GPU time. The 4-network check is not kept.
 
 ## Step 6: how many frequencies does the network use?
 

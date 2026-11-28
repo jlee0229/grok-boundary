@@ -1,12 +1,13 @@
 """Squared-error loss and initialization scale: do they move the boundary?
 
     python analyze_knobs.py runs/local_knobs_p31 runs/orcd_step5/scaling     -> SUMMARY_knobs.md, knobs_summary.json
-                                                                                and knobs_runs.json in the first folder
+    python analyze_knobs.py runs/orcd_step5/knobs runs/orcd_step5/long          and knobs_runs.json in the first folder
 
 The first folder holds runs of scaling.py with one setting changed (--loss mse, or --init_scale x), named
 p<p>_w<width>_f<frac>_mse / _init<x>, and possibly runs with nothing changed (a control: step 5's settings again,
-on the machine that ran this folder). The second folder holds step 5's runs (runs.json, written by
-analyze_scaling.py): the baseline, cross-entropy with PyTorch's default initialization.
+on the machine that ran this folder). The second folder holds the baseline, cross-entropy with PyTorch's default
+initialization: either step 5's runs (runs.json, written by analyze_scaling.py; up to 300,000 steps) or the long
+runs (long_runs.json, written by analyze_long.py; millions of steps).
 
 Every "arm" (one changed setting) is compared with the baseline at the same train fractions and at the arm's own
 step budget T (its --steps), because the baseline ran longer:
@@ -59,13 +60,17 @@ def load(run_dir):
     return rows
 
 
-def baseline_rows(scaling_dir, p, width, T):
-    """Step 5's runs at this p and width, in the same shape, with the test accuracy at step T."""
+def baseline_rows(base_dir, p, width, T):
+    """The baseline runs at this p and width, in the same shape, with the test accuracy at step T.
+    Both baseline tables keep each run's test accuracy at a list of fixed steps: runs.json under "acc_at",
+    long_runs.json under "curve". A run with no value at step T is left out."""
+    base_dir = pathlib.Path(base_dir)
+    name, key = ("long_runs.json", "curve") if (base_dir / "long_runs.json").exists() else ("runs.json", "acc_at")
     rows = []
-    for r in json.load(open(pathlib.Path(scaling_dir) / "runs.json")):
-        if (r["p"], r["width"]) == (p, width) and r["acc_at"].get(str(T)) is not None:
+    for r in json.load(open(base_dir / name)):
+        if (r["p"], r["width"]) == (p, width) and r[key].get(str(T)) is not None:
             rows.append(dict(arm="baseline", frac=r["frac"], mask=r["mask"], init=r["init"], t95=r["t95"],
-                             acc_at_T=r["acc_at"][str(T)]))
+                             acc_at_T=r[key][str(T)]))
     return rows
 
 
@@ -107,20 +112,21 @@ def fmt_b(x):
     return "not inside the fractions run" if x is None else f"{x:.4f}"
 
 
-def main(run_dir, scaling_dir):
+def main(run_dir, base_dir):
     rows = load(run_dir)
     json.dump(rows, open(pathlib.Path(run_dir) / "knobs_runs.json", "w"))
     p, width = rows[0]["p"], rows[0]["width"]
     md = [f"# One setting changed: squared-error loss, initialization scale (p = {p}, width {width})\n",
-          "Baseline: step 5's runs (cross-entropy, default initialization) at the same fractions, read at the same "
-          "step budget T. \"Same seeds\": the baseline networks with the same training pairs and starting weights.\n"]
+          f"Baseline: the runs in {pathlib.Path(base_dir).name}/ (cross-entropy, default initialization) at the same "
+          "fractions, read at the same step budget T. \"Same seeds\": the baseline networks with the same training "
+          "pairs and starting weights.\n"]
     result = {}
     for arm in sorted({r["arm"] for r in rows}):
         mine = [r for r in rows if r["arm"] == arm]
         T = max(r["budget"] for r in mine)
         seeds = {(r["mask"], r["init"]) for r in mine}
         fracs = {r["frac"] for r in mine}
-        base_all = [r for r in baseline_rows(scaling_dir, p, width, T) if any(abs(r["frac"] - f) < 5e-5 for f in fracs)]
+        base_all = [r for r in baseline_rows(base_dir, p, width, T) if any(abs(r["frac"] - f) < 5e-5 for f in fracs)]
         base_same = [r for r in base_all if (r["mask"], r["init"]) in seeds]
         s, sb, sa = summarize(mine, T), summarize(base_same, T), summarize(base_all, T)
         unfinished = not all(r["complete"] for r in mine)

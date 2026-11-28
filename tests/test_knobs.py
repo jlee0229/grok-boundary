@@ -5,7 +5,7 @@ import json
 import numpy as np
 import torch
 
-from analyze_knobs import arm_name, boundary, paired, summarize
+from analyze_knobs import arm_name, baseline_rows, boundary, paired, summarize
 from grokpred.losses import training_loss
 from grokpred.model import BatchedMLP
 from grokpred.train import train_batch
@@ -102,3 +102,15 @@ def test_paired_compares_each_network_with_its_same_seed_twin():
 def test_arm_names_say_which_setting_differs():
     assert arm_name("margin", 1.0) == "control (nothing changed)"
     assert arm_name("mse", 1.0) == "squared error" and arm_name("margin", 0.25) == "init scale 0.25"
+
+
+def test_baseline_is_read_at_the_arm_budget_from_either_table(tmp_path):
+    run = dict(p=31, width=512, frac=0.5, mask=0, init=1, t95=700.0)
+    other_p = dict(run, p=97)
+    # step 5's table keeps the test accuracy at fixed steps under "acc_at", the long runs' table under "curve"
+    (tmp_path / "a").mkdir(); (tmp_path / "b").mkdir()
+    json.dump([dict(run, acc_at={"1000": 0.9, "5000": None}), dict(other_p, acc_at={"1000": 0.1})], open(tmp_path / "a/runs.json", "w"))
+    json.dump([dict(run, curve={"1000": 0.8})], open(tmp_path / "b/long_runs.json", "w"))
+    assert [r["acc_at_T"] for r in baseline_rows(tmp_path / "a", 31, 512, 1000)] == [0.9]      # the other p is left out
+    assert baseline_rows(tmp_path / "a", 31, 512, 5000) == []                                  # no value at that step
+    assert [r["acc_at_T"] for r in baseline_rows(tmp_path / "b", 31, 512, 1000)] == [0.8]
