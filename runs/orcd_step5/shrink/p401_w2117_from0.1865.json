@@ -200,7 +200,7 @@
  "torch": "2.15.0+cu132",
  "threads": 8,
  "tf32": false,
- "seconds": 14951.6,
+ "seconds": 31453.2,
  "nonfinite_loss_at_log_step": null,
  "complete": false,
  "stop_rule": null,
@@ -291,6 +291,8 @@
    "max_abs_diff_before": 0.8584944009780884
   }
  ],
- "resumed_at": [],
+ "resumed_at": [
+  80000
+ ],
  "snapshot_replicas": null
 }

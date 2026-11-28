@@ -22,3 +22,5 @@ runs/orcd_step5/wd/p*_w*_f*.npz
 # squared-error / init-scale pilot: per-step logs; knobs_runs.json there has the per-run numbers
 runs/local_knobs_p31/p*_w*_f*.npz
 runs/local_knobs_p31/*.log
+# follow-up 3 at p = 97: per-step logs; knobs_runs.json there has the per-run numbers
+runs/orcd_step5/knobs/p*_w*_f*.npz

@@ -58,19 +58,19 @@ At +200,000 steps the median of the cut copies crosses 0.95 at fraction 0.0944 (
 
 ## p = 401, width 2,117: grokked at fraction 0.1865, cut at step 50,000
 
-2 (mask, init) pairs; trained to step 80,000 so far (30,000 steps after the cut). Largest weight difference between a copy and its base run just before the cut: 0.8757116198539734. Base runs (never cut): test accuracy 1.000 at the cut, 1.000 at the end.
+2 (mask, init) pairs; trained to step 150,000 so far (100,000 steps after the cut). Largest weight difference between a copy and its base run just before the cut: 0.8757116198539734. Base runs (never cut): test accuracy 1.000 at the cut, 1.000 at the end.
 
-| fraction after the cut | copies | test acc before the cut | +1,000 | +3,000 | +10,000 | +30,000 | copies ≥ 0.95 at +30,000 | from scratch at this fraction, same total steps | (step) |
-|---|---|---|---|---|---|---|---|---|---|
-| 0.0850 | 2 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 2/2 | – | – |
-| 0.0720 | 2 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 2/2 | – | – |
-| 0.0620 | 2 | 1.000 | 1.000 | 1.000 | 0.999 | 0.997 | 2/2 | – | – |
-| 0.0540 | 2 | 1.000 | 1.000 | 1.000 | 0.987 | 0.950 | 1/2 | – | – |
-| 0.0470 | 2 | 1.000 | 1.000 | 0.994 | 0.905 | 0.751 | 0/2 | – | – |
-| 0.0400 | 2 | 1.000 | 1.000 | 0.953 | 0.662 | 0.406 | 0/2 | – | – |
-| 0.0330 | 2 | 1.000 | 0.997 | 0.798 | 0.306 | 0.068 | 0/2 | – | – |
+| fraction after the cut | copies | test acc before the cut | +1,000 | +3,000 | +10,000 | +30,000 | +100,000 | copies ≥ 0.95 at +100,000 | from scratch at this fraction, same total steps | (step) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.0850 | 2 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 2/2 | – | – |
+| 0.0720 | 2 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 1.000 | 2/2 | – | – |
+| 0.0620 | 2 | 1.000 | 1.000 | 1.000 | 0.999 | 0.997 | 0.995 | 2/2 | – | – |
+| 0.0540 | 2 | 1.000 | 1.000 | 1.000 | 0.987 | 0.950 | 0.927 | 0/2 | – | – |
+| 0.0470 | 2 | 1.000 | 1.000 | 0.994 | 0.905 | 0.751 | 0.678 | 0/2 | – | – |
+| 0.0400 | 2 | 1.000 | 1.000 | 0.953 | 0.662 | 0.406 | 0.318 | 0/2 | – | – |
+| 0.0330 | 2 | 1.000 | 0.997 | 0.798 | 0.306 | 0.068 | 0.031 | 0/2 | – | – |
 
-At +30,000 steps the median of the cut copies crosses 0.95 at fraction 0.0540 (between 0.0470 and 0.0540) and 0.5 at fraction 0.0419 (between 0.0400 and 0.0470).
+At +100,000 steps the median of the cut copies crosses 0.95 at fraction 0.0567 (between 0.0540 and 0.0620) and 0.5 at fraction 0.0435 (between 0.0400 and 0.0470).
 
 ## Both boundaries against p
 
@@ -81,7 +81,7 @@ At +30,000 steps the median of the cut copies crosses 0.95 at fraction 0.0540 (b
 | 31 | 512 | 3,000,000 | 0.4522 | – | 500,000 | 0.3987 | 0.3105 | 0.88 |
 | 97 | 512 | 3,000,000 | 0.2187 | 0.1996 | 1,000,000 | 0.1597 | 0.1208 | 0.73 |
 | 197 | 1,040 | 1,500,000 | 0.1539 | 0.1358 | 200,000 | 0.0944 | 0.0712 | 0.61 |
-| 401 | 2,117 | 1,000,000 | 0.1105 | 0.1029 | 30,000 so far | 0.0540 | 0.0419 | 0.49 |
+| 401 | 2,117 | 1,000,000 | 0.1105 | 0.1029 | 100,000 so far | 0.0567 | 0.0435 | 0.51 |
 
 Slope of ln fraction against ln p between neighbouring p, then over every p that has the measure, with each candidate scaling's rms miss in ln fraction at its best constant (0.03 is about 3%):
 
@@ -89,6 +89,6 @@ Slope of ln fraction against ln p between neighbouring p, then over every p that
 |---|---|---|---|---|---|---|---|---|---|---|
 | finding, 0.95 | 31, 97, 197, 401 | -0.64, -0.50, -0.47 | -0.55 | 0.523 | 0.210 | 0.064 | 0.225 | 0.117 | 0.426 | p^-1/2 (c = 2.26) |
 | finding, 0.5 | 97, 197, 401 | -0.54, -0.39 | -0.47 | 0.272 | 0.081 | 0.032 | 0.201 | 0.119 | 0.310 | p^-1/2 (c = 1.98) |
-| keeping, 0.95 | 31, 97, 197, 401 | -0.80, -0.74, -0.79 | -0.78 | 0.736 | 0.421 | 0.264 | 0.026 | 0.107 | 0.209 | ln p / p (c = 3.53) |
-| keeping, 0.5 | 31, 97, 197, 401 | -0.83, -0.75, -0.75 | -0.78 | 0.740 | 0.425 | 0.268 | 0.038 | 0.111 | 0.207 | ln p / p (c = 2.7) |
+| keeping, 0.95 | 31, 97, 197, 401 | -0.80, -0.74, -0.72 | -0.76 | 0.721 | 0.406 | 0.249 | 0.041 | 0.093 | 0.225 | ln p / p (c = 3.57) |
+| keeping, 0.5 | 31, 97, 197, 401 | -0.83, -0.75, -0.69 | -0.77 | 0.728 | 0.414 | 0.257 | 0.049 | 0.102 | 0.220 | ln p / p (c = 2.73) |
 
