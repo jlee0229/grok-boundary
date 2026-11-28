@@ -1,13 +1,15 @@
 """Squared-error loss and initialization scale: do they move the boundary?
 
     python analyze_knobs.py runs/local_knobs_p31 runs/orcd_step5/scaling     -> SUMMARY_knobs.md, knobs_summary.json
-    python analyze_knobs.py runs/orcd_step5/knobs runs/orcd_step5/long          and knobs_runs.json in the first folder
+    python analyze_knobs.py runs/orcd_step5/knobs runs/orcd_step5/long runs/orcd_step5/scaling
+                                                                                and knobs_runs.json in the first folder
 
 The first folder holds runs of scaling.py with one setting changed (--loss mse, or --init_scale x), named
 p<p>_w<width>_f<frac>_mse / _init<x>, and possibly runs with nothing changed (a control: step 5's settings again,
-on the machine that ran this folder). The second folder holds the baseline, cross-entropy with PyTorch's default
-initialization: either step 5's runs (runs.json, written by analyze_scaling.py; up to 300,000 steps) or the long
-runs (long_runs.json, written by analyze_long.py; millions of steps).
+on the machine that ran this folder). The folders after it hold the baseline, cross-entropy with PyTorch's default
+initialization: step 5's runs (runs.json, written by analyze_scaling.py; up to 300,000 steps) or the long
+runs (long_runs.json, written by analyze_long.py; millions of steps). With several baseline folders, each
+fraction is taken from the first folder that has runs at it (so: the long runs where they exist).
 
 Every "arm" (one changed setting) is compared with the baseline at the same train fractions and at the arm's own
 step budget T (its --steps), because the baseline ran longer:
@@ -60,17 +62,29 @@ def load(run_dir):
     return rows
 
 
-def baseline_rows(base_dir, p, width, T):
+def baseline_rows(base_dirs, p, width, T):
     """The baseline runs at this p and width, in the same shape, with the test accuracy at step T.
+    base_dirs: one folder or a list of them; a fraction is taken from the first folder that has runs at it.
     Both baseline tables keep each run's test accuracy at a list of fixed steps: runs.json under "acc_at",
-    long_runs.json under "curve". A run with no value at step T is left out."""
-    base_dir = pathlib.Path(base_dir)
-    name, key = ("long_runs.json", "curve") if (base_dir / "long_runs.json").exists() else ("runs.json", "acc_at")
-    rows = []
-    for r in json.load(open(base_dir / name)):
-        if (r["p"], r["width"]) == (p, width) and r[key].get(str(T)) is not None:
-            rows.append(dict(arm="baseline", frac=r["frac"], mask=r["mask"], init=r["init"], t95=r["t95"],
-                             acc_at_T=r[key][str(T)]))
+    long_runs.json under "curve". If T is beyond a run's own budget there is no value at T: a run that had
+    reached 0.95 keeps its last value (the same rule as for a batch that stopped early), any other run is
+    left out, because its budget ended before T and nobody knows where it would be."""
+    if isinstance(base_dirs, (str, pathlib.Path)):
+        base_dirs = [base_dirs]
+    rows, taken = [], set()                                  # taken: fractions an earlier folder already supplied
+    for base_dir in map(pathlib.Path, base_dirs):
+        name, key = ("long_runs.json", "curve") if (base_dir / "long_runs.json").exists() else ("runs.json", "acc_at")
+        here = []
+        for r in json.load(open(base_dir / name)):
+            if (r["p"], r["width"]) != (p, width) or round(r["frac"], 4) in taken:
+                continue
+            acc = r[key].get(str(T))
+            if acc is None and r["t95"] is not None:         # grokked within its own, shorter budget
+                acc = r.get("final_test")
+            if acc is not None:
+                here.append(dict(arm="baseline", frac=r["frac"], mask=r["mask"], init=r["init"], t95=r["t95"], acc_at_T=acc))
+        rows += here
+        taken |= {round(r["frac"], 4) for r in here}
     return rows
 
 
@@ -112,12 +126,12 @@ def fmt_b(x):
     return "not inside the fractions run" if x is None else f"{x:.4f}"
 
 
-def main(run_dir, base_dir):
+def main(run_dir, *base_dirs):
     rows = load(run_dir)
     json.dump(rows, open(pathlib.Path(run_dir) / "knobs_runs.json", "w"))
     p, width = rows[0]["p"], rows[0]["width"]
     md = [f"# One setting changed: squared-error loss, initialization scale (p = {p}, width {width})\n",
-          f"Baseline: the runs in {pathlib.Path(base_dir).name}/ (cross-entropy, default initialization) at the same "
+          f"Baseline: the runs in {' and '.join(pathlib.Path(b).name + '/' for b in base_dirs)} (cross-entropy, default initialization) at the same "
           "fractions, read at the same step budget T. \"Same seeds\": the baseline networks with the same training "
           "pairs and starting weights.\n"]
     result = {}
@@ -126,7 +140,7 @@ def main(run_dir, base_dir):
         T = max(r["budget"] for r in mine)
         seeds = {(r["mask"], r["init"]) for r in mine}
         fracs = {r["frac"] for r in mine}
-        base_all = [r for r in baseline_rows(base_dir, p, width, T) if any(abs(r["frac"] - f) < 5e-5 for f in fracs)]
+        base_all = [r for r in baseline_rows(base_dirs, p, width, T) if any(abs(r["frac"] - f) < 5e-5 for f in fracs)]
         base_same = [r for r in base_all if (r["mask"], r["init"]) in seeds]
         s, sb, sa = summarize(mine, T), summarize(base_same, T), summarize(base_all, T)
         unfinished = not all(r["complete"] for r in mine)
@@ -156,4 +170,4 @@ def main(run_dir, base_dir):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:])

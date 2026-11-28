@@ -114,3 +114,19 @@ def test_baseline_is_read_at_the_arm_budget_from_either_table(tmp_path):
     assert [r["acc_at_T"] for r in baseline_rows(tmp_path / "a", 31, 512, 1000)] == [0.9]      # the other p is left out
     assert baseline_rows(tmp_path / "a", 31, 512, 5000) == []                                  # no value at that step
     assert [r["acc_at_T"] for r in baseline_rows(tmp_path / "b", 31, 512, 1000)] == [0.8]
+
+
+def test_baseline_beyond_its_own_budget_keeps_grokked_runs_and_prefers_the_first_folder(tmp_path):
+    (tmp_path / "long").mkdir(); (tmp_path / "short").mkdir()
+    run = dict(p=31, width=512, mask=0, init=0)
+    # the long runs cover fraction 0.4 up to step 5000
+    json.dump([dict(run, frac=0.4, t95=None, curve={"5000": 0.7})], open(tmp_path / "long/long_runs.json", "w"))
+    # the short runs stopped at step 1000: one grokked at 0.5, one did not; and they also have fraction 0.4
+    json.dump([dict(run, frac=0.5, t95=600.0, final_test=0.99, acc_at={"1000": 0.99}),
+               dict(run, frac=0.5, mask=1, t95=None, final_test=0.3, acc_at={"1000": 0.3}),
+               dict(run, frac=0.4, t95=None, final_test=0.2, acc_at={"1000": 0.2, "5000": 0.25})],
+              open(tmp_path / "short/runs.json", "w"))
+    rows = baseline_rows([tmp_path / "long", tmp_path / "short"], 31, 512, 5000)
+    got = sorted((r["frac"], r["mask"], r["acc_at_T"]) for r in rows)
+    # 0.4 comes from the long runs only; at 0.5 the grokked run keeps 0.99 and the unfinished one is left out
+    assert got == [(0.4, 0, 0.7), (0.5, 0, 0.99)]

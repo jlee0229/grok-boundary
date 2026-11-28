@@ -1,0 +1,90 @@
+{
+ "squared error": {
+  "T": 500000,
+  "fractions": {
+   "0.37": {
+    "n": 16,
+    "reached": 16,
+    "acc": 0.9768977165222168,
+    "lo": 0.9537954330444336,
+    "hi": 0.9933993816375732,
+    "t95": 99569.9989163807,
+    "base_same": null,
+    "base_all": null,
+    "pairs": 0,
+    "ratio": null,
+    "sooner": 0
+   },
+   "0.35": {
+    "n": 16,
+    "reached": 1,
+    "acc": 0.9088000059127808,
+    "lo": 0.8367999792098999,
+    "hi": 0.9487999677658081,
+    "t95": null,
+    "base_same": null,
+    "base_all": null,
+    "pairs": 0,
+    "ratio": null,
+    "sooner": 0
+   },
+   "0.34": {
+    "n": 16,
+    "reached": 0,
+    "acc": 0.7803149521350861,
+    "lo": 0.735433042049408,
+    "hi": 0.8314960598945618,
+    "t95": null,
+    "base_same": null,
+    "base_all": null,
+    "pairs": 0,
+    "ratio": null,
+    "sooner": 0
+   },
+   "0.31": {
+    "n": 16,
+    "reached": 0,
+    "acc": 0.317018061876297,
+    "lo": 0.21234938502311707,
+    "hi": 0.3765060007572174,
+    "t95": null,
+    "base_same": null,
+    "base_all": null,
+    "pairs": 0,
+    "ratio": null,
+    "sooner": 0
+   },
+   "0.28": {
+    "n": 16,
+    "reached": 0,
+    "acc": 0.0592485535889864,
+    "lo": 0.027456646785140038,
+    "hi": 0.07658959180116653,
+    "t95": null,
+    "base_same": null,
+    "base_all": null,
+    "pairs": 0,
+    "ratio": null,
+    "sooner": 0
+   },
+   "0.25": {
+    "n": 16,
+    "reached": 0,
+    "acc": 0.007628294173628092,
+    "lo": 0.0013869625981897116,
+    "hi": 0.013869626447558403,
+    "t95": null,
+    "base_same": null,
+    "base_all": null,
+    "pairs": 0,
+    "ratio": null,
+    "sooner": 0
+   }
+  },
+  "boundary": 0.3621002582079493,
+  "boundary_shared": null,
+  "baseline_same": null,
+  "baseline_all": null,
+  "complete": true
+ }
+}
