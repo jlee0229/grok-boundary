@@ -61,6 +61,10 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   step 5's, or with the long runs, at the same fractions and step budget (step 5 follow-up 3).
   `analyze_knobs_weights.py`: the squared-error networks at the end, from their final weights: the training
   loss itself, the weight size, and whether a network continued for 3,000 steps stands still or hovers.
+  `shrink_fork.py`: the cut experiment with less computing (step 5 follow-up 4): only the base networks are
+  trained before the cut, and after it the batch holds only the pairs some copy still uses; it can also continue
+  chosen copies of an unfinished `shrink.py` batch from its checkpoint, and run at another weight decay.
+  `analyze_followup4.py`: its summary, with the continued from-scratch runs at p = 401 and 197.
 - `analyze_freq.py`: step 6, how many frequencies a trained network uses (from saved final weights).
   `freq.py`: ReLU against quadratic activation, AdamW against SGD with an L2 penalty; `analyze_freq2.py`:
   its summary. `analyze_freq_p.py`: the same measures on step 5's networks, against p and width.
@@ -75,6 +79,7 @@ practical settings (float32, Adam eps, step budget) can move the boundary you me
   weights, minibatches, and the test-set evaluation in slices that large p needs.
   `tests/test_stationary.py`: the fixed-point condition on a tiny network trained until it stops.
   `tests/test_knobs.py`: the squared-error loss by hand, the initialization scale, and their file names.
+  `tests/test_shrink_fork.py`: `shrink_fork.py` against cut copies trained side by side from step 0.
 - `tests/test_equivalence.py`: the batched code against grok.py. `python -m pytest -q tests`; the three
   comparisons with grok.py run only when `$GROK_PY` points to that script, and are skipped otherwise.
 
@@ -841,7 +846,8 @@ networks that grokked on more data stay at it; both are interpolated between the
     and five still gained 0.005 to 0.031. p = 401: at 0.1111 all 4 runs grokked (median t95 222,655; law:
     176,000). At 0.1009 (law: 783,000) the 4 runs were at 0.22–0.39 at step 1,000,000 and still gaining (median
     0.336 at 800,000, 0.380 at 1,000,000). So one million steps is not the end state at p = 401: its boundary
-    is 0.111 or lower, and these runs do not say whether 0.1009 ends short of 0.95.
+    is 0.111 or lower, and these runs do not say whether 0.1009 ends short of 0.95. (It does: follow-up 4,
+    finding 38.)
 13. **A fresh network's boundary falls like p^-1/2; a grokked network's falls faster, about like ln p / p.**
     Finding (0.95): slopes of ln fraction against ln p between neighbouring p are −0.64, −0.50 and −0.47, and
     fraction·√p is 2.52, 2.15, 2.16 and 2.21 at p = 31, 97, 197 and 401. That is the scaling of step 5's
@@ -904,6 +910,8 @@ p^-2/3 by 9%, p^-1/2 by 25%. So the fourth p confirms that the keeping boundary 
 finding boundary, and it leans toward a plain power law near p^-3/4 over ln p / p. It does not settle that:
 the p = 401 value rests on 2 networks and 100,000 steps, against 4 to 16 networks and 200,000 to 1,000,000
 steps at the smaller p, and a boundary that kept creeping up would move it further from ln p / p, not closer.
+(Follow-up 4, 2026-11-30: with six networks and up to 570,000 steps the value is 0.0573, and the from-scratch
+boundary at p = 401 is about 0.106; findings 38–44.)
 Against finding 14: the keeping boundary is 0.51 of the finding boundary at p = 401 (0.88, 0.73 and 0.61 at
 p = 31, 97 and 197), so the range between the two keeps widening. The finding boundary in that ratio is still
 "0.111 or lower" (finding 12). Two networks, one starting fraction, one cut time.
@@ -988,6 +996,18 @@ tiny network until it stops and tests each):
 - Each step moves each weight in the direction that lowers J (the step has the sign of -(g + R'(w)), because
   x / (|x| + eps) increases with x). So for small steps J is what full-batch AdamW runs downhill on, and two
   fixed points on the same training pairs can be compared by their J.
+
+*Added 2026-11-30 (novelty check, step 5 follow-up 4):* this derivation is not new. The fixed-point condition
+with eps kept, the penalty R and the objective J are Theorem 3.1 of
+[Su, Chen & Liu 2026](https://arxiv.org/abs/2611.11526) (8 Nov 2026), the condition alone is Eq. 10 of
+[Barron et al. 2026](https://arxiv.org/abs/2610.31642), and the penalty's form is in the appendix of
+[Chen et al. 2023](https://arxiv.org/abs/2310.05898). Su et al. also show that AdamW does not simply run
+downhill on J: its stable resting points are among the local minima of J, but a local minimum of J can be
+unstable under AdamW, and in discrete time whether one is stable can depend on the learning rate. So J
+describes where the resting points are, the third bullet holds weight by weight for the sign of a step and
+not as a statement that J falls along the path, and finding 19 (the learning rate does not move a stuck
+network) is a measurement at 3 and 10 times the learning rate. What is new here is the application: the
+checks on stuck and cut networks below.
 
 **The check, on the saved networks** (`analyze_stationary.py`, float64, each network on its own training pairs;
 `runs/orcd_step5/unstick/SUMMARY_stationary.md`). "From scratch" are the long runs' end states, "cut" the
@@ -1581,6 +1601,222 @@ cancelled after 35 minutes: it ran five slow fractions at once and would not hav
 limit. It was resubmitted with three of them, continuing from their checkpoints. The other two, 0.2608 and
 0.27, were dropped at about 160,000 and 150,000 steps, with median test accuracy 0.010 and 0.014, and are
 not in the tables.
+
+### Step 5 follow-up 4: the two boundaries at p = 401, weight decay after a cut, and a novelty check (2026-11-30)
+
+The two-boundary result rested on four values of p, and the fourth was the weakest. At p = 401 the from-scratch
+boundary was "0.111 or lower", because the networks at 0.1009 were still gaining when the long runs ended
+(finding 12), and the cut experiment had 2 networks and 100,000 steps after the cut. This follow-up firms up
+that point, adds one experiment on weight decay, and checks which of the findings are already in the
+literature. No new axis.
+
+**Design.** `analyze_followup4.py`; output `runs/orcd_step5/followup4`.
+
+- *From scratch at p = 401.* The 4 networks at fraction 0.1009 are continued from their saved weights at step
+  1,000,000 for another 1,320,000 steps (`unstick.py --conditions control`). Only the weights were saved, so
+  Adam's two moment estimates restart from zero; over the first 5,000 steps after the restart no network's test
+  accuracy moves by more than 0.0002. A new fraction between the two that existed, 0.106, is trained from step 0
+  with 2 networks (training sets 0 and 1, init 0), stopping 20,000 steps after both have grokked.
+- *From scratch at p = 197.* The 9 networks at 0.14, of which five were still gaining at step 1,500,000, are
+  continued the same way for 460,000 steps.
+- *The cut experiment at p = 401, more networks and longer.* `shrink_fork.py` (below). The 2 networks of the
+  first run are continued from its checkpoint (weights and Adam's moments, so this is the same run going on) at
+  the four fractions around the boundary, 0.062, 0.054, 0.047 and 0.040, to 570,000 steps after the cut. Four
+  more networks, on training sets 2 to 5, are trained on 0.1865 of the pairs to step 50,000 (all at test
+  accuracy 1.000 from step 30,000), cut to the same four fractions and trained for 200,000 more steps.
+- *Does the keeping boundary depend on weight decay?* Every cut experiment so far used weight decay 1, and
+  finding 29 showed the from-scratch boundary moving with weight decay. At p = 97, 8 networks (2 training sets x
+  4 inits, as in the first cut experiment) are trained on 0.2955 of the pairs at weight decay 0.3, 2 or 3 from
+  step 0, cut to six fractions from 0.1866 to 0.10, and trained on at the same weight decay (cut at step
+  200,000, 100,000 and 50,000; 700,000, 400,000 and 250,000 steps after it).
+- *Novelty check.* Three literature searches on 2026-11-30: the two boundaries, the fixed points of AdamW, and
+  the scaling with p. The citations that matter most were fetched a second time.
+
+`shrink_fork.py` runs the cut experiment with less computing. `shrink.py` trains a base network and all its cut
+copies side by side from step 0, and after the cut still passes every pair of the large training set through
+every copy, with weight 0 on the pairs taken away. Here only the base networks are trained before the cut, their
+full state is copied once per target fraction at the cut step, and after the cut the batch holds only the pairs
+some copy still uses. What a copy is trained on is unchanged. `tests/test_shrink_fork.py` checks both commands
+against the side-by-side method in float64 (weights equal to 1e-9 after 200 steps past the cut). At p = 401 the
+first run spent 9.1 GPU-hours on 2 networks x 7 fractions x 150,000 steps; here 8.7 GPU-hours bought 2 networks
+x 4 fractions x 470,000 steps and 4 networks x 4 fractions x 250,000 steps. Counted in network-steps, base networks
+included, that is about 7.2 million against 2.4 million: about three times as many per GPU-hour.
+
+**From scratch at p = 401** (width 2,117; test accuracy per network; m = training set, i = init):
+
+| fraction | network | 0.25M steps | 0.5M | 1M | 1.5M | 2M | last log | step of 0.95 |
+|---|---|---|---|---|---|---|---|---|
+| 0.1009 | m0 i0 | 0.030 | 0.211 | 0.379 | 0.379 | 0.379 | 0.379 at 2,320,000 | – |
+| 0.1009 | m0 i1 | 0.032 | 0.250 | 0.394 | 0.428 | 0.428 | 0.428 at 2,320,000 | – |
+| 0.1009 | m1 i0 | 0.005 | 0.062 | 0.222 | 0.315 | 0.315 | 0.315 at 2,320,000 | – |
+| 0.1009 | m1 i1 | 0.013 | 0.202 | 0.380 | 0.408 | 0.408 | 0.408 at 2,320,000 | – |
+| 0.1060 | m0 i0 | 0.551 | 0.869 | 0.974 | | | 0.976 at 1,122,000 (stopped) | 746,000 |
+| 0.1060 | m1 i0 | 0.395 | 0.856 | 0.946 | | | 0.953 at 1,122,000 (stopped) | 1,102,000 |
+| 0.1111 | 4 networks (long runs) | 0.923–0.981 | | | | | 0.964–0.991 at 289,500 (stopped) | 210,500–269,500 |
+
+38. **At p = 401 a network below the boundary stops at a partial accuracy too.** The four networks at 0.1009
+    were at 0.22–0.39 and rising when the long runs ended. They end at 0.315, 0.379, 0.408 and 0.428. The last
+    change of more than 0.001 in any of them is at step 1,490,500, and over the 830,000 steps after it the
+    training loss agrees to four digits and the weight norm to 2 parts in a million. They got there in jumps:
+    since step 600,000 each network spent 68–90% of the time not moving and the rest in short climbs, so "still
+    rising" at one moment said little about how far it had to go. This answers what finding 12 left open as far
+    as these runs can: one million steps was not the end state at p = 401, and at 2.3 million, after 830,000
+    steps without a change, 0.1009 is short of 0.95. Networks that look settled can still jump (Varma et al.
+    describe one that did after 10^7 epochs; see the novelty check below), so "ends short" means within 2.3
+    million steps.
+39. **The from-scratch boundary at p = 401 is between 0.1009 and 0.1060, near the top: about 0.106.** Both
+    networks at 0.1060 pass 0.95, at steps 746,000 and 1,102,000 (0.1111 took 210,500–269,500), and the second
+    ends at 0.953, just over the line. Interpolating the medians (0.394 at 0.1009, 0.965 at 0.1060) puts the 0.95
+    boundary at 0.1059 and the 0.5 boundary at 0.1018. The 0.95 crossing sits almost on the tested fraction 0.1060
+    itself, whose median is that of 2 networks, one ending at 0.953; so read 0.1059 as the top of the bracket
+    rather than a measured point. It was "0.111 or lower" (finding 12; 0.1105 by the same interpolation) from the
+    bracket 0.1009–0.1111; the bracket is now 0.1009–0.1060, 5% wide.
+40. **At p = 197 the networks at 0.14 have stopped as well.** Continued from step 1,500,000 to 1,960,000, eight
+    of the nine move by less than 0.005 and one is still climbing (0.739 to 0.782). The median stays at 0.727,
+    so the boundary stays at 0.154.
+41. **A fresh network's boundary is 2.1–2.2 / √p from p = 97 to 401.** fraction·√p is 2.52, 2.15, 2.16 and 2.12
+    at p = 31, 97, 197 and 401 (the last was 2.21 "or lower"). The slope of ln fraction against ln p between
+    neighbours is −0.64, −0.50 and −0.53, and −0.51 from p = 97 to 401. In pairs: about 2.1·p^1.5 (2,057 of
+    9,409, 5,972 of 38,809 and 17,028 of 160,801).
+
+**The cut experiment at p = 401.** Median test accuracy; "first two" are the networks of the first run, "new
+four" the ones on training sets 2 to 5:
+
+| fraction after the cut | first two: +100,000 | +200,000 | +570,000 | lowest–highest | new four: +100,000 | +200,000 | lowest–highest |
+|---|---|---|---|---|---|---|---|
+| 0.062 | 0.995 | 0.994 | 0.994 | 0.994–0.995 | 0.995 | 0.995 | 0.993–0.995 |
+| 0.054 | 0.927 | 0.921 | 0.918 | 0.912–0.924 | 0.925 | 0.919 | 0.914–0.930 |
+| 0.047 | 0.678 | 0.663 | 0.657 | 0.639–0.674 | 0.671 | 0.655 | 0.639–0.673 |
+| 0.040 | 0.318 | 0.301 | 0.293 | 0.291–0.295 | 0.307 | 0.290 | 0.276–0.308 |
+
+| steps after the cut | keeping boundary, first two: 0.95 | 0.5 | new four: 0.95 | 0.5 | all six: 0.95 | 0.5 |
+|---|---|---|---|---|---|---|
+| +30,000 | 0.0540 | 0.0419 | 0.0540 | 0.0421 | 0.0540 | 0.0420 |
+| +100,000 | 0.0567 | 0.0435 | 0.0569 | 0.0437 | 0.0569 | 0.0436 |
+| +200,000 | 0.0572 | 0.0439 | 0.0573 | 0.0440 | 0.0573 | 0.0440 |
+| +400,000 | 0.0573 | 0.0440 | | | | |
+| +570,000 | 0.0574 | 0.0440 | | | | |
+
+42. **Six networks agree on the keeping boundary, and it has stopped moving: 0.057.** At 200,000 steps after the
+    cut the six networks' own boundaries run from 0.0564 to 0.0577 (standard deviation 0.0005, 1%), and the
+    four new ones give 0.0573 against 0.0572 for the first two. From there to 570,000 steps the first two move
+    to 0.0574; over their last 50,000 steps the copies at 0.054 to 0.040 lose 0.0001 to 0.0002 of test accuracy.
+    The first run's value 100,000 steps after the cut, 0.0567, was 1% short of where it ends. About 9,200 of
+    160,801 pairs.
+43. **With the p = 401 point firm, a power law near p^-0.76 fits the keeping boundary better than ln p / p, not
+    yet decisively.** The slopes between neighbouring p are −0.80, −0.74 and −0.70, shallower each time, where ln
+    p / p would get steeper. fraction·p / ln p is 3.60, 3.39, 3.52 and 3.83. A free power law, p^-0.76, misses the
+    four values by 2.3% rms and ln p / p by 4.5%; p^-2/3 by 9%, p^-1/2 by 25%. The free power law has two fitted
+    parameters (constant and exponent) and the others one (the constant), so on four points it has two degrees of
+    freedom left against three, and a lower rms is expected of it; 2.3% against 4.5% is weak evidence by itself.
+    The pattern of the slopes, shallower each time, is the stronger argument. The line through the first three p,
+    3.5·ln p / p, gives 0.0523 at p = 401, and the measured value is 10% above it. The number of networks and the
+    time after the cut no longer limit this (1% and under 0.2%). The interpolation does: the boundary is read
+    between 0.054 (0.918) and 0.062 (0.994), 15% apart, and test accuracy bends over as it nears 1, so a straight
+    line between the two can only put the crossing too high. Reading the nearer point (0.054) with the shape the
+    curve has at p = 97, in place of a straight line, gives 0.0555. So the true value is probably between 0.0555
+    and 0.0574, 6–10% above ln p / p: the power law is favoured and not yet settled, and one more fraction near
+    0.058 would settle it.
+44. **The gap between the boundaries keeps widening, a little less than it seemed.** Keeping over finding at
+    the 0.95 line is 0.88, 0.73, 0.61 and 0.54 at p = 31, 97, 197 and 401. The 0.51 reported before used a
+    finding boundary that was 4% too high.
+
+**Weight decay after a cut** (p = 97, width 512, 8 networks per weight decay; median test accuracy at the end;
+weight decay 1 is the first cut experiment):
+
+| fraction after the cut | weight decay 0.3 (+700,000 steps) | 1 (+1,000,000) | 2 (+400,000) | 3 (+250,000) |
+|---|---|---|---|---|
+| test accuracy before the cut | 1.000 | 1.000 | 1.000 | 0.84–0.91 |
+| 0.1866 | 0.998 | 0.997 | 0.985 | 0.657 |
+| 0.1740 | 0.991 | 0.987 | 0.962 | 0.571 |
+| 0.1600 | 0.960 | 0.952 | 0.899 | 0.443 |
+| 0.1400 | 0.805 | 0.805 | 0.725 | 0.277 |
+| 0.1200 | 0.441 | 0.486 | 0.421 | 0.132 |
+| 0.1000 | 0.087 | 0.130 | 0.133 | 0.039 |
+| keeping boundary, 0.95 | 0.1587 | 0.1597 | 0.1713 | – |
+| keeping boundary, 0.5 | 0.1232 | 0.1209 | 0.1252 | 0.166 |
+
+45. **Lower weight decay does not change how little data a grokked network can be kept on.** At weight decay
+    0.3 the keeping boundary is 0.1587 against 0.1597 at weight decay 1 (0.6% apart; the 0.5 line 2% apart, the
+    other way), with the copies of each fraction as close together as before (0.952–0.964 at 0.16). From
+    scratch, the same change of weight decay moved the boundary by about 10%, from 0.2187 to 0.198 (finding
+    29). So weight decay 0.3 helps a fresh network reach the general solution on less data and leaves the amount
+    of data the solution survives on where it was. That agrees with Varma et al., who predicted and measured,
+    through ungrokking only, a threshold that does not depend on weight decay. At weight decay 0.3 the copies
+    take about three times as long to settle (300,000 steps against 100,000).
+46. **Above weight decay 1 both boundaries rise.** At weight decay 2 every network groks before the cut (1.000
+    from step 50,000) and the keeping boundary is 0.1713, 7% higher (the 0.5 line 4% higher). At weight decay 3
+    the networks do not all grok on 0.2955 of the pairs to begin with: trained from scratch for 600,000 steps
+    they stop between 0.892 and 0.976 (median 0.953, no change after step 400,000), so the from-scratch boundary
+    at weight decay 3 is near 0.2955, against 0.219 at weight decay 1. Their copies were cut at step 50,000,
+    while at 0.84–0.91, and end far lower (0.66 at 0.1866, where weight decay 1 holds 0.997). That arm is
+    therefore not a test of keeping a grokked network. An interpretation, not tested here: AdamW caps every
+    weight at 1 / weight decay (follow-up 2, finding 24), and at 2 and 3 the cap is tight enough to cost the
+    general solution itself some accuracy.
+
+**Novelty check** (2026-11-30; three searches that read the sources, with the main citations fetched twice;
+figures were not read, only text and captions).
+
+| finding | already published? | cite |
+|---|---|---|
+| The fixed-point condition of AdamW with eps kept, the penalty R and the objective J (follow-up 2) | Yes, 18 days before it was written down here | [Su, Chen & Liu 2026](https://arxiv.org/abs/2611.11526), Theorem 3.1; [Barron et al. 2026](https://arxiv.org/abs/2610.31642), Eq. 10; [Chen et al. 2023](https://arxiv.org/abs/2310.05898), appendix |
+| Stuck networks meet the condition to 0.03%; the cut network is a second fixed point with lower J; J ranks end states (16, 17, 28) | Not found | – |
+| The learning rate does not move a stuck network (19) | The theory is; the test on a stuck network was not found | Su et al.; Barron et al. |
+| Lower weight decay unsticks, the cap matters and not the strength, the fresh boundary is lower at 0.3 (20, 24, 29) | Not found; published statements say more weight decay helps or does not matter | [Varma et al. 2023](https://arxiv.org/abs/2309.02390); [Doshi et al. 2023](https://arxiv.org/abs/2310.13061) |
+| Below the boundary a fresh network stops at a partial accuracy for good (1, 38) | Partly: "semi-grokking" is in Varma et al., as rare and probably transient | Varma et al., Sec. 5.3 and App. A.1 |
+| A grokked network keeps generalizing on less data than a fresh one needs, with a lower training loss (8, 9) | Partly: Varma et al.'s appendix has both, at p = 113, not as two boundaries | Varma et al., App. A.2 and A.4 |
+| The fresh boundary falls like p^-1/2 (13, 41) | Partly: a blog post says the data needed "grows like p^3/2" (transformer, 40,000 epochs, p ≤ 113) | [Steinberg 2026](https://jasteinberg.github.io/blog/2026/grokking-phase-diagram/) |
+| The keeping boundary's scaling, and the gap widening with p (13, 14, 43, 44) | Not found: no ungrokking threshold measured at more than one p | [Tian 2025](https://arxiv.org/abs/2509.21519), Theorem 4, has n ≳ M log M "to maintain local optima" as theory |
+| The delay law's f_c is about 12% below the long-run boundary (3) | Not found | – |
+| Near the boundary a run's outcome is frozen and mostly set by the training set (5) | Not found | – |
+
+- *Credit.* The derivation in follow-up 2 is Su et al.'s theorem (a note is added there, with their caveat that
+  AdamW does not simply run downhill on J). Findings 8 and 9 repeat, at four p and with both end states shown
+  stable, what Varma et al. report in an appendix: ungrokking reaches test accuracy 0.7 at "less than half" the
+  data a semi-grokking run needed, and the network started from the general solution ends with a lower training
+  loss. They read it as a sign that their single threshold is "an oversimplified concept" and guess that longer
+  training would turn many partial runs into full grokking.
+- *"Never" means within 1–3 million steps.* Varma et al. describe a run that sat at 0.55 for 10^7 epochs and
+  then grokked (a transformer at p = 113). Finding 38 shows why caution is due here as well: networks that
+  look settled can still jump.
+- *p^-1/2 is not a general law.* Mohamadi et al.'s Fig. 1 (normalized gradient descent, quadratic activation,
+  100,000 steps) shows accuracy at 2·p^1.5 pairs falling to zero by p = 433, and Tian's from-scratch figure
+  (Adam, weight decay 2e-4, quadratic activation) follows 2.75·ln p / p, which is below both boundaries here at
+  p = 97. So the scaling of the from-scratch boundary belongs to this setup (ReLU, cross-entropy, AdamW with
+  weight decay 1). The two boundaries may be why Tian's ln p / p and Steinberg's p^-0.58 disagree.
+- *A possible home for p^1.5.* Completing an order-3 tensor of side n takes about n^1.5 entries for known
+  efficient algorithms and about n in principle (Barak & Moitra). No paper found draws that link to modular
+  addition.
+
+What this changes.
+
+- *The fourth p now carries the same weight as the others.* Both boundaries at p = 401 rest on end states: from
+  scratch, a fraction that stops short and one that groks, 5% apart; after a cut, six networks, no drift left.
+- *The two scalings stand.* From scratch 2.1–2.2 / √p from p = 97 up. After a cut a steeper power law near
+  p^-0.76, with ln p / p now less likely.
+- *The two boundaries respond differently to weight decay.* Between 0.3 and 1 the from-scratch boundary moves
+  by 10% and the keeping boundary by under 1%. That fits the reading in follow-up 2: the keeping boundary is
+  about the solution and the data, the from-scratch boundary about where this optimizer comes to rest.
+- *What is new and what is not* is in the table above. The clearly new parts are the keeping boundary's scaling
+  and the widening gap, the measurements on stuck networks, and the weight-decay dependence of the from-scratch
+  boundary.
+
+Limits. The fraction 0.1060 has 2 networks, and one of them ended at 0.953, so the from-scratch boundary at
+p = 401 is close to 0.106 and could be slightly above it for other training sets. The continued networks
+restarted Adam's moments. At p = 401 the keeping boundary is interpolated between fractions 15% apart (finding
+43). The four new cut networks ran 200,000 steps after the cut and were still losing about 0.002 per 50,000
+steps at 0.054; the first two say that moves the boundary by 0.0002. The weight-decay experiment is one p and
+one width, the cut times differ between weight decays, and the weight decay 3 arm cut networks that had not
+grokked. The scaling statements still rest on four p under two width rules. The novelty check read text and
+captions, not figures, and did not search citation lists; a paper that reports the same effect under other
+words could have been missed.
+
+Runs. 30 Nov, MIT cluster, L40S GPUs, 24.8 GPU-hours by the scheduler's records: 12.6 for the from-scratch runs
+at p = 401, 8.7 for the cut experiment at p = 401, 2.6 for the weight-decay experiment and 0.9 for p = 197.
+Four jobs were preempted once and continued from their checkpoints. The continued batches ended at their jobs'
+time limits, so they have checkpoints on the cluster (`~/grok/runs/long401c`, `shrink401`, `long197c`) and no
+final-weight files. Summary: `runs/orcd_step5/followup4/SUMMARY_followup4.md`, one line per network in
+`followup4_runs.json`, figure `followup4.png`.
 
 ## Step 6: how many frequencies does the network use?
 

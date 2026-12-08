@@ -24,3 +24,8 @@ runs/local_knobs_p31/p*_w*_f*.npz
 runs/local_knobs_p31/*.log
 # follow-up 3 on the cluster (knobs: p = 97, knobs31: p = 31): per-step logs; knobs_runs.json there has the per-run numbers
 runs/orcd_step5/knobs*/p*_w*_f*.npz
+# step 5 follow-up 4: per-step logs; followup4/followup4_runs.json has each network's curve
+runs/orcd_step5/long401c/*.npz
+runs/orcd_step5/shrink401/*.npz
+runs/orcd_step5/shrink_wd/*.npz
+runs/orcd_step5/long197c/*.npz

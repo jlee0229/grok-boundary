@@ -1,0 +1,68 @@
+{
+ "cfg": {
+  "p": 401,
+  "width": 2117,
+  "frac": 0.1009,
+  "steps": 3000000,
+  "betas": [
+   0.9,
+   0.98
+  ],
+  "init_scale": 1.0,
+  "loss": "margin",
+  "dtype": "float32",
+  "experiment": "unstick",
+  "source_steps": 1000000,
+  "conditions": [
+   "control"
+  ],
+  "nets": [
+   2,
+   3
+  ],
+  "batch_seed": 0
+ },
+ "replicas": [
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/long/p401_w2117_f0.1009.final.pt",
+    2
+   ],
+   "net": 2,
+   "condition": "control"
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "start_from": [
+    "../runs/long/p401_w2117_f0.1009.final.pt",
+    3
+   ],
+   "net": 3,
+   "condition": "control"
+  }
+ ],
+ "device": "cuda",
+ "device_name": "NVIDIA L40S",
+ "torch": "2.15.0+cu132",
+ "threads": 8,
+ "tf32": false,
+ "seconds": 15515.5,
+ "nonfinite_loss_at_log_step": null,
+ "complete": false,
+ "stop_rule": null,
+ "stopped_early_at": null,
+ "fork_check": [],
+ "resumed_at": [
+  70000
+ ],
+ "snapshot_replicas": null
+}

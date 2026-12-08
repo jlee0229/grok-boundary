@@ -60,7 +60,8 @@ logs so far and the early-stop counters go to <out_path>.ckpt.pt. A later call w
 starts from that file instead of from step 0, and continues exactly as the uninterrupted run would have
 (tests/test_train.py checks the logs are identical). This is for runs longer than a cluster job may last.
 The file is deleted when the batch completes. With forks, the checkpoint also holds the training set as the
-forks have left it (swapped pairs, loss weights).
+forks have left it (swapped pairs, loss weights). With `keep_checkpoint=True` one more is written at the
+last step and kept.
 """
 import json
 import os
@@ -275,7 +276,7 @@ def _load_checkpoint(out_path, cfg, replicas, model, opt, stopper):
 
 def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_every=100,
                 save_every=10_000, verbose=True, stop_rule=None, snapshot_steps=None, snapshot_replicas=None,
-                resume=False):
+                resume=False, keep_checkpoint=False):
     """cfg: shared settings {p, width, frac, steps, loss, dtype, betas, init_scale}; optionally
     activation ("relu" default, or "quad") and optimizer ("adamw" default, or "sgd" with cfg["momentum"]).
     replicas: list of dicts {init_seed, mask_seed, lr, wd, eps[, ulp_flip, start_from, batch, fork keys]}.
@@ -283,6 +284,8 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
     snapshot_steps: None, or steps at which to keep every replica's weights (float16, <out_path>.snaps.pt).
     snapshot_replicas: None (all), or the replica indices to keep in those snapshots.
     resume: keep a checkpoint every save_every steps and start from it if one is there (see the top of this file).
+    keep_checkpoint: also write a checkpoint at the last step and leave it there, so that another batch can
+        start from the full state (weights and Adam's moments) of this one (shrink_fork.py does).
     Saves <out_path>.npz (logs, shape [n_logs, R]), <out_path>.json (cfg, replicas, environment) and
     <out_path>.final.pt (final weights)."""
     device = pick_device(device)
@@ -389,6 +392,9 @@ def train_batch(cfg: dict, replicas: list, out_path: str, device="auto", log_eve
 
     meta["seconds"], meta["complete"] = round(t_before + time.time() - t0, 1), True
     _save(out_path, steps_logged, logs, meta, model, snaps)
-    if resume and os.path.exists(out_path + ".ckpt.pt"):
+    if keep_checkpoint:
+        _save_checkpoint(out_path, step, model, opt, steps_logged, logs, meta, snaps, stopper,
+                         D if has_forks else None)
+    elif resume and os.path.exists(out_path + ".ckpt.pt"):
         os.remove(out_path + ".ckpt.pt")
     return meta
