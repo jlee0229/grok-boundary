@@ -251,38 +251,55 @@ def part_cut(rows, old_rows, md):
     md += ["## B. The cut experiment at p = 401 (\"keeping\" boundary)", "",
            "Networks trained on 0.1865 of the pairs, cut at step 50,000. \"first two\" = the networks of the first run "
            "(training sets 0 and 1), continued from its checkpoint 100,000 steps after the cut; \"new four\" = training "
-           "sets 2 to 5, trained here from step 0.", ""]
+           "sets 2 to 5, trained here from step 0. The fraction 0.058 was added on 2026-12-08: for the new four from "
+           "their saved state at the cut, for the first two from base networks retrained to the cut with the same seeds "
+           "(the first run kept no state from the cut step); it ran to 200,000 steps after the cut.", ""]
     groups = {"first two": [r for r in rows if r["mask"] in (0, 1)], "new four": [r for r in rows if r["mask"] not in (0, 1)]}
     for name, sub in groups.items():
         if not sub:
             continue
         nets = sorted({(r["mask"], r["init"]) for r in sub})
-        Ts = [T for T in common_T(sub, AFTER_T) if T not in (1_000, 150_000, 250_000)]
-        Ts = sorted(set(Ts) | {max(common_T(sub, AFTER_10K))})
+        # every grid time some fraction reached (a fraction run for a shorter time shows "–" after its end)
+        Ts = [T for T in AFTER_T if any(T in r["curve"] for r in sub) and T not in (1_000, 150_000, 250_000)]
+        Ts = sorted(set(Ts) | {max(T for T in AFTER_10K if any(T in r["curve"] for r in sub))})
         md += [f"**{name}** ({len(nets)} networks; test accuracy before the cut {min(r['before'] for r in sub):.3f} at the lowest; "
                f"{max(r['after'] for r in sub):,} steps after the cut so far). Median, with lowest–highest at the last column:", "",
                "| fraction after the cut | " + " | ".join(f"+{T:,}" for T in Ts) + " | lowest–highest at the end |", "|---" * (len(Ts) + 2) + "|"]
         for f in sorted({r["target"] for r in sub}, reverse=True):
             fr = [r for r in sub if r["target"] == f]
+            T_end = max(T for T in Ts if all(T in r["curve"] for r in fr))
             md.append(f"| {f:.3f} | " + " | ".join(fmt(median_at(fr, T)) for T in Ts)
-                      + f" | {min(r['curve'][Ts[-1]] for r in fr):.3f}–{max(r['curve'][Ts[-1]] for r in fr):.3f} |")
+                      + f" | {min(r['curve'][T_end] for r in fr):.3f}–{max(r['curve'][T_end] for r in fr):.3f} |")
         md.append("")
     md += ["Keeping boundary against time after the cut (fraction at which the median crosses the line):", "",
            "| steps after the cut | first two: 0.95 | 0.5 | new four: 0.95 | 0.5 | all six: 0.95 | 0.5 |", "|---" * 7 + "|"]
     out = {}
     T_all = max(common_T(rows, AFTER_10K))                    # the last step every network has
-    T_two = max(common_T(groups["first two"], AFTER_10K)) if groups["first two"] else T_all
+    T_two = (max(T for T in AFTER_10K if any(T in r["curve"] for r in groups["first two"]))
+             if groups["first two"] else T_all)
+    partial = False
     for T in sorted(set(AFTER_T) | {T_all, T_two}):
         cells, any_value = [], False
         for sub in (groups["first two"], groups["new four"], rows):
             ok = bool(sub) and all(T in r["curve"] for r in sub)
-            b95, b50 = (boundary(sub, T, 0.95), boundary(sub, T, 0.5)) if ok else (None, None)
+            # the first two ran longer at some fractions than at others: past the end of the shorter ones, read the
+            # boundary from the fractions that are still there, and mark it
+            some = sub is groups["first two"] and bool(sub) and not ok and any(T in r["curve"] for r in sub)
+            b95, b50 = (boundary(sub, T, 0.95), boundary(sub, T, 0.5)) if ok or some else (None, None)
             any_value |= b95 is not None or b50 is not None
-            cells += [fmt(b95, 4), fmt(b50, 4)]
+            mark = "*" if some and (b95 is not None or b50 is not None) else ""
+            partial |= bool(mark)
+            cells += [fmt(b95, 4) + mark, fmt(b50, 4) + mark]
             if sub is rows and ok:
                 out[T] = dict(keep95=b95, keep50=b50)
         if any_value and T >= 10_000:
             md.append(f"| +{T:,} | " + " | ".join(cells) + " |")
+    if partial:
+        short = [r for r in groups["first two"] if max(T for T in AFTER_10K if T in r["curve"]) < T_two]
+        missing = sorted({r["target"] for r in short}, reverse=True)
+        md += ["", "\\* without the fraction" + ("s " if len(missing) > 1 else " ") + ", ".join(f"{f:.3f}" for f in missing)
+               + f", which ran to {max(max(T for T in AFTER_10K if T in r['curve']) for r in short):,} steps after the cut"
+               " (so the crossing is read across a wider bracket)."]
     # network by network, at the last time every network has
     md += ["", f"Network by network, {T_all:,} steps after the cut (each network's own crossing between its fractions):", "",
            "| network | " + " | ".join(f"at {f:.3f}" for f in sorted({r['target'] for r in rows}, reverse=True)) + " | keeping, 0.95 | keeping, 0.5 |",
@@ -306,13 +323,18 @@ def part_cut(rows, old_rows, md):
     for name, sub in groups.items():
         if not sub:
             continue
-        Ts = [T for T in AFTER_10K if all(T in r["curve"] for r in sub)]
-        Ts = [T for T in Ts if T in (Ts[-1], Ts[-1] - 50_000)]
-        if len(Ts) < 2:
-            continue
-        cells = [median_at([r for r in sub if r["target"] == f], Ts[-1]) - median_at([r for r in sub if r["target"] == f], Ts[-2])
-                 for f in sorted({r["target"] for r in sub}, reverse=True)]
-        md.append(f"| {name} | +{Ts[-2]:,} to +{Ts[-1]:,} | " + " | ".join(f"{c:+.4f}" for c in cells) + " |")
+        cells, spans = [], set()
+        for f in sorted({r["target"] for r in rows}, reverse=True):
+            fr = [r for r in sub if r["target"] == f]
+            Ts = [T for T in AFTER_10K if fr and all(T in r["curve"] for r in fr)]
+            if not Ts or Ts[-1] - 50_000 not in Ts:
+                cells.append("–")
+                continue
+            spans.add(Ts[-1])
+            cells.append(f"{median_at(fr, Ts[-1]) - median_at(fr, Ts[-1] - 50_000):+.4f}"
+                         + ("" if len({max(r['curve']) for r in sub}) == 1 else f" (to +{Ts[-1]:,})"))
+        if spans:
+            md.append(f"| {name} | last 50,000 steps | " + " | ".join(cells) + " |")
     md.append("")
     return out, per_net, T_all
 

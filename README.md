@@ -911,7 +911,8 @@ finding boundary, and it leans toward a plain power law near p^-3/4 over ln p / 
 the p = 401 value rests on 2 networks and 100,000 steps, against 4 to 16 networks and 200,000 to 1,000,000
 steps at the smaller p, and a boundary that kept creeping up would move it further from ln p / p, not closer.
 (Follow-up 4, 2026-11-30: with six networks and up to 570,000 steps the value is 0.0573, and the from-scratch
-boundary at p = 401 is about 0.106; findings 38–44.)
+boundary at p = 401 is about 0.106; findings 38–44. With a cut fraction at 0.058 added on 2026-12-08 the keeping
+value is 0.0562; finding 47.)
 Against finding 14: the keeping boundary is 0.51 of the finding boundary at p = 401 (0.88, 0.73 and 0.61 at
 p = 31, 97 and 197), so the range between the two keeps widening. The finding boundary in that ratio is still
 "0.111 or lower" (finding 12). Two networks, one starting fraction, one cut time.
@@ -1685,6 +1686,7 @@ four" the ones on training sets 2 to 5:
 | fraction after the cut | first two: +100,000 | +200,000 | +570,000 | lowest–highest | new four: +100,000 | +200,000 | lowest–highest |
 |---|---|---|---|---|---|---|---|
 | 0.062 | 0.995 | 0.994 | 0.994 | 0.994–0.995 | 0.995 | 0.995 | 0.993–0.995 |
+| 0.058 (added 2026-12-08) | 0.976 | 0.974 | – | 0.972–0.975 | 0.979 | 0.976 | 0.972–0.980 |
 | 0.054 | 0.927 | 0.921 | 0.918 | 0.912–0.924 | 0.925 | 0.919 | 0.914–0.930 |
 | 0.047 | 0.678 | 0.663 | 0.657 | 0.639–0.674 | 0.671 | 0.655 | 0.639–0.673 |
 | 0.040 | 0.318 | 0.301 | 0.293 | 0.291–0.295 | 0.307 | 0.290 | 0.276–0.308 |
@@ -1702,7 +1704,8 @@ four" the ones on training sets 2 to 5:
     four new ones give 0.0573 against 0.0572 for the first two. From there to 570,000 steps the first two move
     to 0.0574; over their last 50,000 steps the copies at 0.054 to 0.040 lose 0.0001 to 0.0002 of test accuracy.
     The first run's value 100,000 steps after the cut, 0.0567, was 1% short of where it ends. About 9,200 of
-    160,801 pairs.
+    160,801 pairs. (The table above and this finding read the boundary between 0.054 and 0.062. With the fraction
+    0.058 added, the same six networks give 0.0562 at 200,000 steps after the cut: finding 47.)
 43. **With the p = 401 point firm, a power law near p^-0.76 fits the keeping boundary better than ln p / p, not
     yet decisively.** The slopes between neighbouring p are −0.80, −0.74 and −0.70, shallower each time, where ln
     p / p would get steeper. fraction·p / ln p is 3.60, 3.39, 3.52 and 3.83. A free power law, p^-0.76, misses the
@@ -1716,10 +1719,10 @@ four" the ones on training sets 2 to 5:
     line between the two can only put the crossing too high. Reading the nearer point (0.054) with the shape the
     curve has at p = 97, in place of a straight line, gives 0.0555. So the true value is probably between 0.0555
     and 0.0574, 6–10% above ln p / p: the power law is favoured and not yet settled, and one more fraction near
-    0.058 would settle it.
+    0.058 would settle it. (Run on 2026-12-08: 0.0562, inside that range; finding 47.)
 44. **The gap between the boundaries keeps widening, a little less than it seemed.** Keeping over finding at
     the 0.95 line is 0.88, 0.73, 0.61 and 0.54 at p = 31, 97, 197 and 401. The 0.51 reported before used a
-    finding boundary that was 4% too high.
+    finding boundary that was 4% too high. (0.53 with the keeping value of finding 47.)
 
 **Weight decay after a cut** (p = 97, width 512, 8 networks per weight decay; median test accuracy at the end;
 weight decay 1 is the first cut experiment):
@@ -1817,6 +1820,40 @@ Four jobs were preempted once and continued from their checkpoints. The continue
 time limits, so they have checkpoints on the cluster (`~/grok/runs/long401c`, `shrink401`, `long197c`) and no
 final-weight files. Summary: `runs/orcd_step5/followup4/SUMMARY_followup4.md`, one line per network in
 `followup4_runs.json`, figure `followup4.png`.
+
+**Addendum (2026-12-08): the cut fraction 0.058 at p = 401.** Finding 43 left the keeping boundary at p = 401
+read across 0.054–0.062, the widest gap in the experiment. The six networks were cut to 0.058 as well, with
+`shrink_fork.py` and the same settings, and trained 200,000 steps after the cut. The four on training sets 2 to 5
+started from their saved state at the cut. The first run had kept no state from the cut step, so the base networks
+on training sets 0 and 1 were trained again from step 0 to the cut with the same seeds; before the cut their test
+loss matches the first run's networks to float32 rounding (the first run's own copies of one network differ from
+each other by as much). Test accuracy 200,000 steps after the cut:
+
+| network | at 0.062 | at 0.058 | at 0.054 | keeping boundary, 0.95 |
+|---|---|---|---|---|
+| m0 i0 | 0.994 | 0.975 | 0.926 | 0.0559 |
+| m1 i0 | 0.995 | 0.972 | 0.915 | 0.0565 |
+| m2 i0 | 0.995 | 0.980 | 0.930 | 0.0556 |
+| m3 i0 | 0.995 | 0.977 | 0.922 | 0.0560 |
+| m4 i0 | 0.993 | 0.972 | 0.914 | 0.0565 |
+| m5 i0 | 0.995 | 0.976 | 0.915 | 0.0563 |
+| median | 0.995 | 0.975 | 0.919 | **0.0562** (all six; 0.5 line 0.0440) |
+
+47. **The keeping boundary at p = 401 is 0.056; its slope against p holds near −0.74 where ln p / p would
+    steepen.** Read between
+    0.054 and 0.058 (7% apart), the median crosses 0.95 at 0.0562 (each network 0.0556–0.0565, standard deviation
+    0.0003), about 9,040 of 160,801 pairs. That is inside the range 0.0555–0.0574 finding 43 gave, near its low
+    end, as its argument about the curve bending over predicted. The copies at 0.058 still lose 0.0008 of test
+    accuracy per 50,000 steps at the end; the first two networks, run longer at the other fractions, moved their
+    boundary by 0.0002 from 200,000 to 570,000 steps, so the end value is probably 0.0562–0.0565. Against p:
+    the slopes between neighbouring p are −0.80, −0.74 and −0.73, where ln p / p has −0.75, −0.80 and −0.82, and
+    p^-0.77 misses the four values by 1.8% rms against 3.8% for ln p / p (two fitted parameters against one, as in
+    finding 43). The line 3.5·ln p / p through the first three p gives 0.0523 at p = 401; all six networks are
+    below 0.95 at 0.054, so the boundary is above 0.054, at least 3% above that line however the curve is
+    interpolated, and 7% at the measured value. ln p / p would now need the p = 197 value (0.0944, read across
+    0.084–0.098 from 4 networks at 200,000 steps) to be several percent too high; a finer bracket there is the
+    remaining check. Keeping over finding at p = 401 is 0.53. Runs: 8 Dec, MIT cluster, 2 L40S jobs, 1.5
+    GPU-hours.
 
 ## Step 6: how many frequencies does the network use?
 

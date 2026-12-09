@@ -73,13 +73,14 @@ Median at 0.14 and the finding boundary it gives with the fraction above (0.155,
 
 ## B. The cut experiment at p = 401 ("keeping" boundary)
 
-Networks trained on 0.1865 of the pairs, cut at step 50,000. "first two" = the networks of the first run (training sets 0 and 1), continued from its checkpoint 100,000 steps after the cut; "new four" = training sets 2 to 5, trained here from step 0.
+Networks trained on 0.1865 of the pairs, cut at step 50,000. "first two" = the networks of the first run (training sets 0 and 1), continued from its checkpoint 100,000 steps after the cut; "new four" = training sets 2 to 5, trained here from step 0. The fraction 0.058 was added on 2026-12-08: for the new four from their saved state at the cut, for the first two from base networks retrained to the cut with the same seeds (the first run kept no state from the cut step); it ran to 200,000 steps after the cut.
 
 **first two** (2 networks; test accuracy before the cut 1.000 at the lowest; 570,000 steps after the cut so far). Median, with lowest–highest at the last column:
 
 | fraction after the cut | +3,000 | +10,000 | +30,000 | +50,000 | +100,000 | +200,000 | +300,000 | +400,000 | +500,000 | +570,000 | lowest–highest at the end |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | 0.062 | 1.000 | 0.999 | 0.997 | 0.996 | 0.995 | 0.994 | 0.994 | 0.994 | 0.994 | 0.994 | 0.994–0.995 |
+| 0.058 | 1.000 | 0.996 | 0.984 | 0.980 | 0.976 | 0.974 | – | – | – | – | 0.972–0.975 |
 | 0.054 | 1.000 | 0.987 | 0.950 | 0.938 | 0.927 | 0.921 | 0.919 | 0.918 | 0.918 | 0.918 | 0.912–0.924 |
 | 0.047 | 0.994 | 0.905 | 0.751 | 0.710 | 0.678 | 0.663 | 0.659 | 0.657 | 0.657 | 0.657 | 0.639–0.674 |
 | 0.040 | 0.953 | 0.662 | 0.406 | 0.356 | 0.318 | 0.301 | 0.296 | 0.294 | 0.294 | 0.293 | 0.291–0.295 |
@@ -89,6 +90,7 @@ Networks trained on 0.1865 of the pairs, cut at step 50,000. "first two" = the n
 | fraction after the cut | +3,000 | +10,000 | +30,000 | +50,000 | +100,000 | +200,000 | lowest–highest at the end |
 |---|---|---|---|---|---|---|---|
 | 0.062 | 1.000 | 0.999 | 0.997 | 0.996 | 0.995 | 0.995 | 0.993–0.995 |
+| 0.058 | 1.000 | 0.997 | 0.986 | 0.983 | 0.979 | 0.976 | 0.972–0.980 |
 | 0.054 | 0.999 | 0.986 | 0.950 | 0.937 | 0.925 | 0.919 | 0.914–0.930 |
 | 0.047 | 0.995 | 0.903 | 0.745 | 0.704 | 0.671 | 0.655 | 0.639–0.673 |
 | 0.040 | 0.955 | 0.655 | 0.395 | 0.345 | 0.307 | 0.290 | 0.276–0.308 |
@@ -99,35 +101,37 @@ Keeping boundary against time after the cut (fraction at which the median crosse
 |---|---|---|---|---|---|---|
 | +10,000 | 0.0508 | – | 0.0510 | – | 0.0509 | – |
 | +30,000 | 0.0540 | 0.0419 | 0.0540 | 0.0421 | 0.0540 | 0.0420 |
-| +50,000 | 0.0557 | 0.0428 | 0.0558 | 0.0430 | 0.0558 | 0.0430 |
-| +100,000 | 0.0567 | 0.0435 | 0.0569 | 0.0437 | 0.0569 | 0.0436 |
-| +150,000 | 0.0571 | 0.0438 | 0.0572 | 0.0439 | 0.0572 | 0.0439 |
-| +200,000 | 0.0572 | 0.0439 | 0.0573 | 0.0440 | 0.0573 | 0.0440 |
-| +250,000 | 0.0572 | 0.0439 | – | – | – | – |
-| +300,000 | 0.0573 | 0.0439 | – | – | – | – |
-| +400,000 | 0.0573 | 0.0440 | – | – | – | – |
-| +500,000 | 0.0574 | 0.0440 | – | – | – | – |
-| +570,000 | 0.0574 | 0.0440 | – | – | – | – |
+| +50,000 | 0.0552 | 0.0428 | 0.0551 | 0.0430 | 0.0552 | 0.0430 |
+| +100,000 | 0.0559 | 0.0435 | 0.0559 | 0.0437 | 0.0559 | 0.0436 |
+| +150,000 | 0.0561 | 0.0438 | 0.0561 | 0.0439 | 0.0561 | 0.0439 |
+| +200,000 | 0.0562 | 0.0439 | 0.0562 | 0.0440 | 0.0562 | 0.0440 |
+| +250,000 | 0.0572* | 0.0439* | – | – | – | – |
+| +300,000 | 0.0573* | 0.0439* | – | – | – | – |
+| +400,000 | 0.0573* | 0.0440* | – | – | – | – |
+| +500,000 | 0.0574* | 0.0440* | – | – | – | – |
+| +570,000 | 0.0574* | 0.0440* | – | – | – | – |
+
+\* without the fraction 0.058, which ran to 200,000 steps after the cut (so the crossing is read across a wider bracket).
 
 Network by network, 200,000 steps after the cut (each network's own crossing between its fractions):
 
-| network | at 0.062 | at 0.054 | at 0.047 | at 0.040 | keeping, 0.95 | keeping, 0.5 |
-|---|---|---|---|---|---|---|
-| m0 i0 | 0.994 | 0.926 | 0.680 | 0.303 | 0.0568 | 0.0437 |
-| m1 i0 | 0.995 | 0.915 | 0.646 | 0.298 | 0.0575 | 0.0441 |
-| m2 i0 | 0.995 | 0.930 | 0.673 | 0.308 | 0.0564 | 0.0437 |
-| m3 i0 | 0.995 | 0.922 | 0.663 | 0.297 | 0.0571 | 0.0439 |
-| m4 i0 | 0.993 | 0.914 | 0.639 | 0.276 | 0.0577 | 0.0443 |
-| m5 i0 | 0.995 | 0.915 | 0.647 | 0.284 | 0.0575 | 0.0442 |
+| network | at 0.062 | at 0.058 | at 0.054 | at 0.047 | at 0.040 | keeping, 0.95 | keeping, 0.5 |
+|---|---|---|---|---|---|---|---|
+| m0 i0 | 0.994 | 0.975 | 0.926 | 0.680 | 0.303 | 0.0559 | 0.0437 |
+| m1 i0 | 0.995 | 0.972 | 0.915 | 0.646 | 0.298 | 0.0565 | 0.0441 |
+| m2 i0 | 0.995 | 0.980 | 0.930 | 0.673 | 0.308 | 0.0556 | 0.0437 |
+| m3 i0 | 0.995 | 0.977 | 0.922 | 0.663 | 0.297 | 0.0560 | 0.0439 |
+| m4 i0 | 0.993 | 0.972 | 0.914 | 0.639 | 0.276 | 0.0565 | 0.0443 |
+| m5 i0 | 0.995 | 0.976 | 0.915 | 0.647 | 0.284 | 0.0563 | 0.0442 |
 
-Across the 6 networks the 0.95 boundary runs from 0.0564 to 0.0577 (mean 0.0572, standard deviation 0.0005) and the 0.5 boundary from 0.0437 to 0.0443 (mean 0.0440).
+Across the 6 networks the 0.95 boundary runs from 0.0556 to 0.0565 (mean 0.0561, standard deviation 0.0003) and the 0.5 boundary from 0.0437 to 0.0443 (mean 0.0440).
 
 Drift at the end (change of the median over the last 50,000 steps of each group):
 
-| group | steps after the cut | at 0.062 | at 0.054 | at 0.047 | at 0.040 |
-|---|---|---|---|---|---|
-| first two | +520,000 to +570,000 | -0.0000 | -0.0001 | -0.0002 | -0.0002 |
-| new four | +150,000 to +200,000 | -0.0001 | -0.0018 | -0.0050 | -0.0056 |
+| group | steps after the cut | at 0.062 | at 0.058 | at 0.054 | at 0.047 | at 0.040 |
+|---|---|---|---|---|---|---|
+| first two | last 50,000 steps | -0.0000 (to +570,000) | -0.0009 (to +200,000) | -0.0001 (to +570,000) | -0.0002 (to +570,000) | -0.0002 (to +570,000) |
+| new four | last 50,000 steps | -0.0001 | -0.0007 | -0.0018 | -0.0050 | -0.0056 |
 
 Values used for p = 401 below: the finding boundary from each network's last log, the keeping boundary 200,000 steps after the cut (median of all six networks). For p = 197 the finding boundary from the continued runs (0.1539) replaces the earlier one.
 
@@ -139,7 +143,7 @@ Values used for p = 401 below: the finding boundary from each network's last log
 | 97 | 0.2187 | 0.1996 | 0.1597 | 0.1208 | 0.73 |
 | 197 | 0.1539 | 0.1358 | 0.0944 | 0.0712 | 0.61 |
 | 401, before this follow-up | 0.1105 | 0.1029 | 0.0567 | 0.0435 | 0.51 |
-| 401, now | 0.1059 | 0.1018 | 0.0573 | 0.0440 | 0.54 |
+| 401, now | 0.1059 | 0.1018 | 0.0562 | 0.0440 | 0.53 |
 
 Slope of ln fraction against ln p between neighbouring p and over all p, and each candidate scaling's rms miss in ln fraction at its best constant (0.03 is about 3%). "before" uses the old p = 401 value.
 
@@ -150,7 +154,7 @@ Slope of ln fraction against ln p between neighbouring p and over all p, and eac
 | finding, 0.5 | before: 0.1029 | -0.54, -0.39 | -0.47 | 0.272 | 0.081 | 0.032 | 0.201 | 0.119 | 0.310 | 0.026 |
 | finding, 0.5 | now: 0.1018 | -0.54, -0.40 | -0.47 | 0.276 | 0.085 | 0.028 | 0.196 | 0.114 | 0.306 | 0.023 |
 | keeping, 0.95 | before: 0.0567 | -0.80, -0.74, -0.72 | -0.76 | 0.721 | 0.406 | 0.249 | 0.041 | 0.093 | 0.225 | 0.020 |
-| keeping, 0.95 | now: 0.0573 | -0.80, -0.74, -0.70 | -0.76 | 0.718 | 0.403 | 0.246 | 0.045 | 0.091 | 0.228 | 0.023 |
+| keeping, 0.95 | now: 0.0562 | -0.80, -0.74, -0.73 | -0.77 | 0.724 | 0.409 | 0.252 | 0.038 | 0.095 | 0.222 | 0.018 |
 | keeping, 0.5 | before: 0.0435 | -0.83, -0.75, -0.69 | -0.77 | 0.728 | 0.414 | 0.257 | 0.049 | 0.102 | 0.220 | 0.031 |
 | keeping, 0.5 | now: 0.0440 | -0.83, -0.75, -0.68 | -0.77 | 0.725 | 0.411 | 0.254 | 0.053 | 0.100 | 0.223 | 0.034 |
 
