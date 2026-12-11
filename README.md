@@ -912,7 +912,7 @@ the p = 401 value rests on 2 networks and 100,000 steps, against 4 to 16 network
 steps at the smaller p, and a boundary that kept creeping up would move it further from ln p / p, not closer.
 (Follow-up 4, 2026-11-30: with six networks and up to 570,000 steps the value is 0.0573, and the from-scratch
 boundary at p = 401 is about 0.106; findings 38–44. With a cut fraction at 0.058 added on 2026-12-08 the keeping
-value is 0.0562; finding 47.)
+value is 0.0562, and a finer bracket puts p = 197 at 0.0912; findings 47 and 48.)
 Against finding 14: the keeping boundary is 0.51 of the finding boundary at p = 401 (0.88, 0.73 and 0.61 at
 p = 31, 97 and 197), so the range between the two keeps widening. The finding boundary in that ratio is still
 "0.111 or lower" (finding 12). Two networks, one starting fraction, one cut time.
@@ -1852,8 +1852,33 @@ each other by as much). Test accuracy 200,000 steps after the cut:
     below 0.95 at 0.054, so the boundary is above 0.054, at least 3% above that line however the curve is
     interpolated, and 7% at the measured value. ln p / p would now need the p = 197 value (0.0944, read across
     0.084–0.098 from 4 networks at 200,000 steps) to be several percent too high; a finer bracket there is the
-    remaining check. Keeping over finding at p = 401 is 0.53. Runs: 8 Dec, MIT cluster, 2 L40S jobs, 1.5
+    remaining check (done: finding 48). Keeping over finding at p = 401 is 0.53. Runs: 8 Dec, MIT cluster, 2 L40S jobs, 1.5
     GPU-hours.
+
+**The finer bracket at p = 197** (2026-12-09). The keeping boundary at p = 197, 0.0944, had been read across
+0.084–0.098 from 4 networks. The same 4 networks were cut to 0.094, 0.091 and 0.088 (base networks retrained to
+the cut with the same seeds), and 4 new ones, on training sets 2 to 5, were cut to all five fractions from 0.098 to
+0.084; all trained 200,000 steps after the cut, as before. Test accuracy 200,000 steps after the cut, 8 networks:
+
+| fraction after the cut | 0.098 | 0.094 | 0.091 | 0.088 | 0.084 |
+|---|---|---|---|---|---|
+| median | 0.983 | 0.969 | 0.949 | 0.917 | 0.853 |
+| lowest–highest | 0.979–0.989 | 0.962–0.977 | 0.939–0.955 | 0.911–0.923 | 0.844–0.868 |
+| change over the last 50,000 steps | −0.0003 | −0.0003 | −0.0006 | −0.0011 | −0.0018 |
+
+48. **The keeping boundary at p = 197 is 0.0912, 3.4% below the old reading, and ln p / p still misses p = 401.**
+    The median crosses 0.95 at 0.0912 (between 0.091 and 0.094); the 4 original networks and the 4 new ones give
+    the same value (0.0912 and 0.0912), and each network's own crossing lies between 0.0905 and 0.0925 (standard
+    deviation 0.0006). The 0.5 line stays at 0.0712. About 3,540 of 38,809 pairs. The old 0.0944 was too high for
+    the reason finding 43 gave: a straight line across a wide bracket where accuracy bends over. With this value
+    the slopes between neighbouring p are −0.80, −0.79 and −0.68, where ln p / p has −0.75, −0.80 and −0.82. The
+    lower p = 197 value moves the ln p / p line through the first three p down too (3.46·ln p / p, 0.0517 at
+    p = 401), so p = 401 is now 9% above it, not closer. From p = 197 to 401 the boundary falls by a factor 0.62
+    where ln p / p falls by 0.56; a 10% gap that interpolation errors of 1–2% at either end do not close. A free
+    power law (p^-0.77) misses the four values by 2.6% rms and ln p / p by 4.3%. So ln p / p is ruled out at the
+    two largest p, but the slope is not constant either: it flattens from −0.80 to −0.68 between p = 197 and 401.
+    Whether it keeps flattening needs a larger p. Keeping over finding at p = 197 is 0.59 (was 0.61), so the gap
+    still widens with p: 0.88, 0.73, 0.59, 0.53. Runs: 9 Dec, MIT cluster, 2 L40S jobs, 1.2 GPU-hours.
 
 ## Step 6: how many frequencies does the network use?
 

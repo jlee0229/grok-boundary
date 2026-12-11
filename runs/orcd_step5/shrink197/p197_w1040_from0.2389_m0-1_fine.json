@@ -1,0 +1,163 @@
+{
+ "cfg": {
+  "p": 197,
+  "width": 1040,
+  "frac": 0.2389,
+  "betas": [
+   0.9,
+   0.98
+  ],
+  "init_scale": 1.0,
+  "loss": "margin",
+  "dtype": "float32",
+  "steps": 250000,
+  "experiment": "shrink",
+  "n_masks": 2,
+  "n_inits": 2,
+  "shrink_at": 50000,
+  "shrink_to": [
+   0.094,
+   0.091,
+   0.088
+  ],
+  "train_keep": 3648,
+  "source": "p197_w1040_from0.2389_m0-1_fine_base"
+ },
+ "replicas": [
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.094,
+   "shrink_keep": 3648
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.091,
+   "shrink_keep": 3531
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.088,
+   "shrink_keep": 3415
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.094,
+   "shrink_keep": 3648
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.091,
+   "shrink_keep": 3531
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 0,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.088,
+   "shrink_keep": 3415
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.094,
+   "shrink_keep": 3648
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.091,
+   "shrink_keep": 3531
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.088,
+   "shrink_keep": 3415
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.094,
+   "shrink_keep": 3648
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.091,
+   "shrink_keep": 3531
+  },
+  {
+   "init_seed": 1,
+   "mask_seed": 1,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.088,
+   "shrink_keep": 3415
+  }
+ ],
+ "device": "cuda",
+ "device_name": "NVIDIA L40S",
+ "torch": "2.15.0+cu132",
+ "threads": 8,
+ "tf32": false,
+ "seconds": 1324.0,
+ "nonfinite_loss_at_log_step": null,
+ "complete": true,
+ "stop_rule": null,
+ "stopped_early_at": null,
+ "fork_check": [],
+ "resumed_at": [
+  50000
+ ],
+ "snapshot_replicas": null
+}

@@ -29,3 +29,5 @@ runs/orcd_step5/long401c/*.npz
 runs/orcd_step5/shrink401/*.npz
 runs/orcd_step5/shrink_wd/*.npz
 runs/orcd_step5/long197c/*.npz
+# finer bracket of the keeping boundary at p = 197 (finding 48): per-step logs
+runs/orcd_step5/shrink197/*.npz

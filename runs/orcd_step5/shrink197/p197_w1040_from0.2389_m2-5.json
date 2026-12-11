@@ -1,0 +1,245 @@
+{
+ "cfg": {
+  "p": 197,
+  "width": 1040,
+  "frac": 0.2389,
+  "betas": [
+   0.9,
+   0.98
+  ],
+  "init_scale": 1.0,
+  "loss": "margin",
+  "dtype": "float32",
+  "steps": 250000,
+  "experiment": "shrink",
+  "n_masks": 4,
+  "n_inits": 1,
+  "shrink_at": 50000,
+  "shrink_to": [
+   0.098,
+   0.094,
+   0.091,
+   0.088,
+   0.084
+  ],
+  "train_keep": 3803,
+  "source": "p197_w1040_from0.2389_m2-5_base"
+ },
+ "replicas": [
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.098,
+   "shrink_keep": 3803
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.094,
+   "shrink_keep": 3648
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.091,
+   "shrink_keep": 3531
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.088,
+   "shrink_keep": 3415
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 2,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.084,
+   "shrink_keep": 3259
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.098,
+   "shrink_keep": 3803
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.094,
+   "shrink_keep": 3648
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.091,
+   "shrink_keep": 3531
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.088,
+   "shrink_keep": 3415
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 3,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.084,
+   "shrink_keep": 3259
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.098,
+   "shrink_keep": 3803
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.094,
+   "shrink_keep": 3648
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.091,
+   "shrink_keep": 3531
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.088,
+   "shrink_keep": 3415
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 4,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.084,
+   "shrink_keep": 3259
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.098,
+   "shrink_keep": 3803
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.094,
+   "shrink_keep": 3648
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.091,
+   "shrink_keep": 3531
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.088,
+   "shrink_keep": 3415
+  },
+  {
+   "init_seed": 0,
+   "mask_seed": 5,
+   "lr": 0.001,
+   "wd": 1.0,
+   "eps": 1e-08,
+   "shrink_at": 50000,
+   "shrink_to": 0.084,
+   "shrink_keep": 3259
+  }
+ ],
+ "device": "cuda",
+ "device_name": "NVIDIA L40S",
+ "torch": "2.15.0+cu132",
+ "threads": 8,
+ "tf32": false,
+ "seconds": 2388.7,
+ "nonfinite_loss_at_log_step": null,
+ "complete": true,
+ "stop_rule": null,
+ "stopped_early_at": null,
+ "fork_check": [],
+ "resumed_at": [
+  50000
+ ],
+ "snapshot_replicas": null
+}
